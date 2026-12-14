@@ -7,11 +7,6 @@ on:
 
 jobs:
   build-mac:
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: [arm64, x64]
-
     runs-on: macos-latest
 
     steps:
@@ -23,40 +18,45 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install dependencies
-        run: npm install --ignore-scripts
-
-      - name: Run esbuild binary setup
-        run: node node_modules/esbuild/install.js || true
-
-      - name: Generate 512x512 Retina Icon
-        run: node scripts/generate-icon.mjs
-
-      - name: Download macOS static FFmpeg (${{ matrix.arch }})
-        env:
-          npm_config_platform: darwin
-          npm_config_arch: ${{ matrix.arch }}
+      - name: Install dependencies & compile bundles
         run: |
-          rm -f node_modules/ffmpeg-static/ffmpeg
+          npm install --ignore-scripts
+          node node_modules/esbuild/install.js || true
+          node scripts/generate-icon.mjs
+          npm run build
+
+      - name: Package macOS Apple Silicon DMG (arm64)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          npm_config_platform: darwin
+          npm_config_arch: arm64
+        run: |
+          rm -f node_modules/ffmpeg-static/ffmpeg build/bin/ffmpeg
           node node_modules/ffmpeg-static/install.js
           mkdir -p build/bin
           cp node_modules/ffmpeg-static/ffmpeg build/bin/ffmpeg
           chmod +x build/bin/ffmpeg
-          file build/bin/ffmpeg
+          npx electron-builder --mac dmg --arm64 --config electron-builder.json --publish never
 
-      - name: Build & Package macOS DMG (${{ matrix.arch }})
+      - name: Package macOS Intel DMG (x64)
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          npm_config_platform: darwin
+          npm_config_arch: x64
         run: |
-          npm run build
-          npx electron-builder --mac dmg --${{ matrix.arch }} --config electron-builder.json --publish never
+          rm -f node_modules/ffmpeg-static/ffmpeg build/bin/ffmpeg
+          node node_modules/ffmpeg-static/install.js
+          mkdir -p build/bin
+          cp node_modules/ffmpeg-static/ffmpeg build/bin/ffmpeg
+          chmod +x build/bin/ffmpeg
+          npx electron-builder --mac dmg --x64 --config electron-builder.json --publish never
 
-      - name: Verify generated DMG
+      - name: Verify generated DMGs
         run: ls -lh release/*.dmg
 
-      - name: Upload macOS DMG (${{ matrix.arch }})
+      - name: Upload macOS DMG Installers
         uses: actions/upload-artifact@v4
         with:
-          name: SoundFlow-mac-${{ matrix.arch }}-dmg
+          name: SoundFlow-macOS-DMGs
           path: release/*.dmg
           if-no-files-found: error
