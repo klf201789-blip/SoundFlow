@@ -1,0 +1,926 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --sf-font-scale: 1;
+  --sf-wave-axis: #e2e8f0;
+  --sf-wave-idle: #94a3b8;
+  --sf-wave-idle-selected: #64748b;
+  --sf-wave-progress: #2563eb;
+  --sf-wave-cursor: #e11d48;
+}
+
+html.dark {
+  --sf-wave-axis: #252a38;
+  --sf-wave-idle: #64748b;
+  --sf-wave-idle-selected: #94a3b8;
+  --sf-wave-progress: #3b82f6;
+  --sf-wave-cursor: #e11d48;
+}
+
+html[data-theme='glass-dark'] {
+  --sf-wave-axis: rgba(255, 255, 255, 0.08);
+  --sf-wave-idle: rgba(148, 163, 184, 0.56);
+  --sf-wave-idle-selected: rgba(209, 250, 229, 0.8);
+  --sf-wave-progress: #10b981;
+  --sf-wave-cursor: #34d399;
+}
+
+html[data-theme='glass-light'] {
+  --sf-wave-axis: rgba(24, 24, 27, 0.075);
+  --sf-wave-idle: #8b909a;
+  --sf-wave-idle-selected: #4b5563;
+  --sf-wave-progress: #2563eb;
+  --sf-wave-cursor: #ea580c;
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #f5f5f7;
+    color: #18181b;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  html.dark,
+  html.dark body,
+  html.dark #root {
+    background-color: #111217;
+    color: #f4f4f5;
+  }
+}
+
+/* Smooth global crossfade only while toggling Dark/Light theme */
+html.theme-anim *,
+html.theme-anim *::before,
+html.theme-anim *::after {
+  transition: background-color 0.32s ease, border-color 0.32s ease, color 0.28s ease !important;
+}
+
+/* Proportional scaling for custom arbitrary pixel font-size utilities */
+.text-\[10px\] {
+  font-size: calc(10px * var(--sf-font-scale, 1)) !important;
+}
+.text-\[10\.5px\] {
+  font-size: calc(10.5px * var(--sf-font-scale, 1)) !important;
+}
+.text-\[11px\] {
+  font-size: calc(11px * var(--sf-font-scale, 1)) !important;
+}
+.text-\[11\.5px\] {
+  font-size: calc(11.5px * var(--sf-font-scale, 1)) !important;
+}
+.text-\[12\.5px\] {
+  font-size: calc(12.5px * var(--sf-font-scale, 1)) !important;
+}
+.text-\[13px\] {
+  font-size: calc(13px * var(--sf-font-scale, 1)) !important;
+}
+.text-\[13\.5px\] {
+  font-size: calc(13.5px * var(--sf-font-scale, 1)) !important;
+}
+.text-\[14px\] {
+  font-size: calc(14px * var(--sf-font-scale, 1)) !important;
+}
+.text-\[15px\] {
+  font-size: calc(15px * var(--sf-font-scale, 1)) !important;
+}
+.text-\[16px\] {
+  font-size: calc(16px * var(--sf-font-scale, 1)) !important;
+}
+.text-\[17px\] {
+  font-size: calc(17px * var(--sf-font-scale, 1)) !important;
+}
+
+/* Minimal macOS-style scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 14px 0;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.14);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, 0.28);
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* Refined sleek range slider */
+input[type='range'].studio-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: #e2e5ec;
+  outline: none;
+}
+
+html.dark input[type='range'].studio-slider {
+  background: #2b303d;
+}
+
+input[type='range'].studio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid #2563eb;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+  cursor: pointer;
+  transition: transform 0.15s cubic-bezier(0.32, 0.9, 0.28, 1);
+}
+
+input[type='range'].studio-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.2);
+}
+
+/* WaveSurfer region handles */
+::part(region) {
+  border-radius: 6px;
+  border-top: 1.5px solid rgba(37, 99, 235, 0.45);
+  border-bottom: 1.5px solid rgba(37, 99, 235, 0.45);
+}
+
+::part(region-handle-left),
+::part(region-handle-right) {
+  width: 5px !important;
+  background-color: #2563eb !important;
+  border-radius: 3px;
+  opacity: 0.95;
+}
+
+html[data-theme='glass-dark'] ::part(region) {
+  border-top-color: rgba(16, 185, 129, 0.55);
+  border-bottom-color: rgba(16, 185, 129, 0.55);
+}
+
+html[data-theme='glass-dark'] ::part(region-handle-left),
+html[data-theme='glass-dark'] ::part(region-handle-right) {
+  background-color: #10b981 !important;
+}
+
+.app-drag {
+  -webkit-app-region: drag;
+}
+
+.app-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* =======================================================================
+   LOOOMA LAB INSPIRED GPU-ACCELERATED INTERACTIVE MOTION SYSTEM
+   ======================================================================= */
+
+/* 1. Card Physical Hover Lift + Subtle Unified Blue Under-Shadow */
+.sf-card-motion {
+  transition:
+    transform 0.26s cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 0.26s cubic-bezier(0.2, 0, 0, 1),
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+  will-change: transform;
+}
+
+.sf-card-motion:hover {
+  transform: translateY(-3.5px);
+  box-shadow:
+    0 8px 16px -8px rgba(37, 99, 235, 0.18),
+    0 3px 8px -3px rgba(37, 99, 235, 0.10);
+}
+
+html.dark .sf-card-motion:hover {
+  box-shadow:
+    0 10px 18px -8px rgba(59, 130, 246, 0.26),
+    0 4px 8px -3px rgba(59, 130, 246, 0.15);
+}
+
+.sf-card-motion.is-auditioning {
+  box-shadow:
+    0 8px 18px -8px rgba(37, 99, 235, 0.22),
+    0 0 0 1px rgba(59, 130, 246, 0.35);
+}
+
+/* 2. Randomized Stagger Card Entrance on Directory/Category Switch */
+@keyframes sfCardRise {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.sf-stagger-in {
+  animation: sfCardRise 0.34s cubic-bezier(0.16, 0.84, 0.34, 1) both;
+  animation-delay: var(--stagger-d, 0ms);
+}
+
+/* 3. Jelly Heart & Star Bounce (avHeartPop) */
+@keyframes sfJellyPop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.34);
+  }
+  68% {
+    transform: scale(0.88);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.sf-jelly-pop {
+  animation: sfJellyPop 0.36s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+
+/* 4. Popover & Context Menu Lightweight Anchor Reveal (av-scope-in) */
+@keyframes sfScopeIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.975);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.sf-popover-in {
+  animation: sfScopeIn 0.17s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+/* 6. Primary Action Button 45° Diagonal Sheen Sweep */
+@keyframes sfBtnSheen {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-20deg);
+  }
+}
+
+.sf-btn-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.sf-btn-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.28),
+    transparent
+  );
+  transform: translateX(-150%) skewX(-20deg);
+  pointer-events: none;
+}
+
+.sf-btn-sheen:hover::after {
+  animation: sfBtnSheen 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 7. Live 4-Bar Audio Equalizer (Glass Player & Dynamic Island) */
+@keyframes sfEqBounce1 {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+@keyframes sfEqBounce2 {
+  0%, 100% { transform: scaleY(0.85); }
+  45% { transform: scaleY(0.25); }
+}
+@keyframes sfEqBounce3 {
+  0%, 100% { transform: scaleY(0.45); }
+  55% { transform: scaleY(0.95); }
+}
+@keyframes sfEqBounce4 {
+  0%, 100% { transform: scaleY(0.7); }
+  40% { transform: scaleY(0.3); }
+}
+
+.sf-eq-bar {
+  transform-origin: bottom center;
+  border-radius: 9999px;
+}
+.sf-eq-bar:nth-child(1) { animation: sfEqBounce1 0.58s ease-in-out infinite; }
+.sf-eq-bar:nth-child(2) { animation: sfEqBounce2 0.52s ease-in-out infinite; }
+.sf-eq-bar:nth-child(3) { animation: sfEqBounce3 0.64s ease-in-out infinite; }
+.sf-eq-bar:nth-child(4) { animation: sfEqBounce4 0.48s ease-in-out infinite; }
+
+/* 8. Dynamic Island Spring Expansion */
+@keyframes sfIslandExpand {
+  0% {
+    opacity: 0.75;
+    transform: translateY(10px) scale(0.975);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.sf-island-expand {
+  animation: sfIslandExpand 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 9. Spring Accordion Smooth Grid Height Transition */
+.sf-accordion-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sf-accordion-grid.is-open {
+  grid-template-rows: 1fr;
+}
+
+.sf-accordion-inner {
+  overflow: hidden;
+}
+
+/* =======================================================================
+   FROSTED GLASS STUDIO THEMES + GPU-COMPOSITED FLOWING AURORA LIGHT
+   - Flowing colored aurora orbs driven strictly by GPU translate3d/scale
+   - Unified rounded floating Bento islands (Sidebar, TopBar, Inspector, Dock, Cards)
+   ======================================================================= */
+
+@keyframes sfAuroraFlow1 {
+  0% {
+    transform: translate3d(-10%, -8%, 0) scale(0.96);
+  }
+  50% {
+    transform: translate3d(26%, 14%, 0) scale(1.16);
+  }
+  100% {
+    transform: translate3d(8%, 32%, 0) scale(1.02);
+  }
+}
+
+@keyframes sfAuroraFlow2 {
+  0% {
+    transform: translate3d(12%, -10%, 0) scale(1.08);
+  }
+  50% {
+    transform: translate3d(-28%, 18%, 0) scale(0.92);
+  }
+  100% {
+    transform: translate3d(-12%, 34%, 0) scale(1.14);
+  }
+}
+
+@keyframes sfAuroraFlow3 {
+  0% {
+    transform: translate3d(14%, 12%, 0) scale(0.94);
+  }
+  50% {
+    transform: translate3d(-24%, -20%, 0) scale(1.18);
+  }
+  100% {
+    transform: translate3d(6%, -12%, 0) scale(1.04);
+  }
+}
+
+@keyframes sfAuroraFlow4 {
+  0% {
+    transform: translate3d(-12%, 14%, 0) scale(1.05);
+  }
+  50% {
+    transform: translate3d(28%, -18%, 0) scale(0.9);
+  }
+  100% {
+    transform: translate3d(14%, 8%, 0) scale(1.15);
+  }
+}
+
+.sf-aurora-stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.sf-aurora-orb {
+  position: absolute;
+  border-radius: 9999px;
+  will-change: transform;
+  pointer-events: none;
+}
+
+/* Flowing colored light palette for Warm Mist Glass (glass-light) — Soft, Airy & Feathered */
+html[data-theme='glass-light'] .sf-aurora-orb-1 {
+  top: -16%;
+  left: -8%;
+  width: 62vw;
+  height: 62vw;
+  background: radial-gradient(
+    circle,
+    rgba(214, 242, 72, 0.30) 0%,
+    rgba(214, 242, 72, 0.12) 35%,
+    rgba(214, 242, 72, 0.03) 56%,
+    transparent 74%
+  );
+  animation: sfAuroraFlow1 15s ease-in-out infinite alternate;
+}
+
+html[data-theme='glass-light'] .sf-aurora-orb-2 {
+  top: -14%;
+  right: -10%;
+  width: 58vw;
+  height: 58vw;
+  background: radial-gradient(
+    circle,
+    rgba(255, 146, 98, 0.27) 0%,
+    rgba(255, 162, 116, 0.11) 35%,
+    rgba(255, 162, 116, 0.025) 56%,
+    transparent 74%
+  );
+  animation: sfAuroraFlow2 19s ease-in-out infinite alternate;
+}
+
+html[data-theme='glass-light'] .sf-aurora-orb-3 {
+  bottom: -20%;
+  right: -6%;
+  width: 56vw;
+  height: 56vw;
+  background: radial-gradient(
+    circle,
+    rgba(88, 182, 255, 0.24) 0%,
+    rgba(110, 190, 255, 0.095) 35%,
+    rgba(110, 190, 255, 0.02) 56%,
+    transparent 74%
+  );
+  animation: sfAuroraFlow3 17s ease-in-out infinite alternate;
+}
+
+html[data-theme='glass-light'] .sf-aurora-orb-4 {
+  bottom: -18%;
+  left: 4%;
+  width: 54vw;
+  height: 54vw;
+  background: radial-gradient(
+    circle,
+    rgba(198, 136, 255, 0.20) 0%,
+    rgba(232, 152, 246, 0.08) 35%,
+    rgba(232, 152, 246, 0.02) 56%,
+    transparent 74%
+  );
+  animation: sfAuroraFlow4 22s ease-in-out infinite alternate;
+}
+
+/* Flowing colored light palette for Obsidian Glass (glass-dark) — Subtle Deep Crystal Glow */
+html[data-theme='glass-dark'] .sf-aurora-orb-1 {
+  top: -18%;
+  left: -8%;
+  width: 62vw;
+  height: 62vw;
+  background: radial-gradient(
+    circle,
+    rgba(16, 185, 129, 0.25) 0%,
+    rgba(16, 185, 129, 0.095) 35%,
+    rgba(16, 185, 129, 0.025) 56%,
+    transparent 74%
+  );
+  animation: sfAuroraFlow1 16s ease-in-out infinite alternate;
+}
+
+html[data-theme='glass-dark'] .sf-aurora-orb-2 {
+  top: -12%;
+  right: -10%;
+  width: 58vw;
+  height: 58vw;
+  background: radial-gradient(
+    circle,
+    rgba(6, 182, 212, 0.21) 0%,
+    rgba(14, 165, 233, 0.08) 35%,
+    rgba(14, 165, 233, 0.02) 56%,
+    transparent 74%
+  );
+  animation: sfAuroraFlow2 20s ease-in-out infinite alternate;
+}
+
+html[data-theme='glass-dark'] .sf-aurora-orb-3 {
+  bottom: -20%;
+  right: -6%;
+  width: 56vw;
+  height: 56vw;
+  background: radial-gradient(
+    circle,
+    rgba(99, 102, 241, 0.19) 0%,
+    rgba(139, 92, 246, 0.07) 35%,
+    rgba(139, 92, 246, 0.018) 56%,
+    transparent 74%
+  );
+  animation: sfAuroraFlow3 18s ease-in-out infinite alternate;
+}
+
+html[data-theme='glass-dark'] .sf-aurora-orb-4 {
+  bottom: -18%;
+  left: 4%;
+  width: 52vw;
+  height: 52vw;
+  background: radial-gradient(
+    circle,
+    rgba(52, 211, 153, 0.17) 0%,
+    rgba(163, 230, 53, 0.055) 35%,
+    rgba(163, 230, 53, 0.015) 56%,
+    transparent 74%
+  );
+  animation: sfAuroraFlow4 23s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-aurora-orb {
+    animation: none !important;
+  }
+}
+
+/* ---------------- A. OBSIDIAN GLASS (glass-dark) ---------------- */
+html[data-theme='glass-dark'],
+html[data-theme='glass-dark'] body,
+html[data-theme='glass-dark'] #root {
+  background-color: #050709;
+  color: #f1f5f9;
+}
+
+html[data-theme='glass-dark'] .sf-shell {
+  background-color: #050709 !important;
+}
+
+html[data-theme='glass-dark'] .sf-main,
+html[data-theme='glass-dark'] .sf-empty-canvas {
+  background-color: transparent !important;
+}
+
+/* Detached Floating Smoked-Glass Islands */
+html[data-theme='glass-dark'] .sf-sidebar,
+html[data-theme='glass-dark'] .sf-inspector {
+  background: linear-gradient(
+    165deg,
+    rgba(22, 28, 34, 0.64) 0%,
+    rgba(10, 14, 18, 0.56) 100%
+  ) !important;
+  backdrop-filter: blur(26px) saturate(150%);
+  -webkit-backdrop-filter: blur(26px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.17),
+    0 18px 40px -14px rgba(0, 0, 0, 0.72);
+}
+
+html[data-theme='glass-dark'] .sf-inspector-section {
+  background-color: transparent !important;
+  border-color: rgba(255, 255, 255, 0.07) !important;
+}
+
+html[data-theme='glass-dark'] .sf-bento-cell {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.07) 0%,
+    rgba(255, 255, 255, 0.022) 100%
+  ) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11);
+}
+
+html[data-theme='glass-dark'] .sf-topbar {
+  background: linear-gradient(
+    165deg,
+    rgba(22, 28, 34, 0.66) 0%,
+    rgba(11, 15, 19, 0.54) 100%
+  ) !important;
+  backdrop-filter: blur(26px) saturate(150%);
+  -webkit-backdrop-filter: blur(26px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 12px 30px -12px rgba(0, 0, 0, 0.65);
+}
+
+html[data-theme='glass-dark'] .sf-search-input {
+  background: rgba(255, 255, 255, 0.065) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+html[data-theme='glass-dark'] .sf-search-input:focus {
+  background: rgba(12, 18, 22, 0.86) !important;
+  border-color: rgba(52, 211, 153, 0.5) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.13),
+    0 0 0 3px rgba(16, 185, 129, 0.16) !important;
+}
+
+html[data-theme='glass-dark'] .sf-nav-active {
+  background: linear-gradient(
+    95deg,
+    rgba(16, 185, 129, 0.24) 0%,
+    rgba(255, 255, 255, 0.07) 100%
+  ) !important;
+  border: 1px solid rgba(52, 211, 153, 0.34) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 6px 16px -6px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Optical Smoked-Glass Audio Card (Semi-translucent so flowing aurora light glows through!) */
+html[data-theme='glass-dark'] .sf-card {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.09) 0%,
+    rgba(255, 255, 255, 0.025) 54%,
+    rgba(255, 255, 255, 0.05) 100%
+  ) !important;
+  background-color: rgba(12, 16, 20, 0.54) !important;
+  border: 1px solid rgba(255, 255, 255, 0.105) !important;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.17),
+    inset 1px 0 0 0 rgba(255, 255, 255, 0.05),
+    0 10px 24px -10px rgba(0, 0, 0, 0.6);
+}
+
+html[data-theme='glass-dark'] .sf-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    130% 80% at 15% 0%,
+    rgba(255, 255, 255, 0.075) 0%,
+    transparent 56%
+  );
+  pointer-events: none;
+}
+
+html[data-theme='glass-dark'] .sf-card:hover {
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.24),
+    0 10px 20px -8px rgba(59, 130, 246, 0.24),
+    0 4px 10px -3px rgba(16, 185, 129, 0.18) !important;
+}
+
+html[data-theme='glass-dark'] .sf-card.is-selected,
+html[data-theme='glass-dark'] .sf-card.is-auditioning {
+  background: linear-gradient(
+    140deg,
+    rgba(16, 185, 129, 0.28) 0%,
+    rgba(6, 78, 59, 0.20) 56%,
+    rgba(16, 185, 129, 0.10) 100%
+  ) !important;
+  background-color: rgba(8, 24, 20, 0.62) !important;
+  border-color: rgba(52, 211, 153, 0.52) !important;
+  box-shadow:
+    inset 0 1px 0 0 rgba(167, 243, 208, 0.36),
+    0 12px 26px -10px rgba(16, 185, 129, 0.30) !important;
+}
+
+html[data-theme='glass-dark'] .sf-card-well {
+  background: rgba(5, 8, 10, 0.42) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.42);
+}
+
+html[data-theme='glass-dark'] .sf-primary-cta {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 6px 16px -4px rgba(16, 185, 129, 0.40) !important;
+}
+
+html[data-theme='glass-dark'] .sf-primary-cta:hover {
+  background: linear-gradient(135deg, #34d399 0%, #10b981 100%) !important;
+}
+
+html[data-theme='glass-dark'] .sf-dock {
+  background: linear-gradient(
+    165deg,
+    rgba(22, 27, 32, 0.74) 0%,
+    rgba(11, 14, 18, 0.68) 100%
+  ) !important;
+  backdrop-filter: blur(26px) saturate(150%);
+  -webkit-backdrop-filter: blur(26px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.17),
+    0 -10px 32px rgba(0, 0, 0, 0.55) !important;
+}
+
+html[data-theme='glass-dark'] .sf-dock-well {
+  background: rgba(5, 7, 9, 0.50) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+html[data-theme='glass-dark'] .sf-glass-modal {
+  background: linear-gradient(
+    160deg,
+    rgba(24, 29, 36, 0.84) 0%,
+    rgba(14, 17, 22, 0.80) 100%
+  ) !important;
+  backdrop-filter: blur(28px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 24px 60px rgba(0, 0, 0, 0.75) !important;
+}
+
+/* ---------------- B. WARM MIST GLASS (glass-light) ---------------- */
+html[data-theme='glass-light'],
+html[data-theme='glass-light'] body,
+html[data-theme='glass-light'] #root {
+  background-color: #eaebe5;
+  color: #18181b;
+}
+
+html[data-theme='glass-light'] .sf-shell {
+  background-color: #eaebe5 !important;
+}
+
+html[data-theme='glass-light'] .sf-main,
+html[data-theme='glass-light'] .sf-empty-canvas {
+  background-color: transparent !important;
+}
+
+/* Detached Floating Milky Frosted-Glass Islands */
+html[data-theme='glass-light'] .sf-sidebar,
+html[data-theme='glass-light'] .sf-inspector {
+  background: linear-gradient(
+    165deg,
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(255, 255, 255, 0.40) 100%
+  ) !important;
+  backdrop-filter: blur(26px) saturate(145%);
+  -webkit-backdrop-filter: blur(26px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.84) !important;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.96),
+    0 14px 34px -12px rgba(24, 24, 27, 0.08);
+}
+
+html[data-theme='glass-light'] .sf-inspector-section {
+  background-color: transparent !important;
+  border-color: rgba(24, 24, 27, 0.06) !important;
+}
+
+html[data-theme='glass-light'] .sf-bento-cell {
+  background: rgba(255, 255, 255, 0.62) !important;
+  border: 1px solid rgba(255, 255, 255, 0.88) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+html[data-theme='glass-light'] .sf-topbar {
+  background: linear-gradient(
+    165deg,
+    rgba(255, 255, 255, 0.64) 0%,
+    rgba(255, 255, 255, 0.42) 100%
+  ) !important;
+  backdrop-filter: blur(26px) saturate(145%);
+  -webkit-backdrop-filter: blur(26px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.86) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 10px 28px -12px rgba(24, 24, 27, 0.07);
+}
+
+html[data-theme='glass-light'] .sf-search-input {
+  background: rgba(255, 255, 255, 0.64) !important;
+  border: 1px solid rgba(255, 255, 255, 0.88) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 2px 8px -2px rgba(24, 24, 27, 0.05);
+}
+
+html[data-theme='glass-light'] .sf-search-input:focus {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(37, 99, 235, 0.45) !important;
+}
+
+html[data-theme='glass-light'] .sf-nav-active {
+  background: rgba(255, 255, 255, 0.90) !important;
+  border: 1px solid rgba(255, 255, 255, 0.96) !important;
+  box-shadow:
+    0 6px 16px -6px rgba(24, 24, 27, 0.10),
+    0 1px 2px rgba(24, 24, 27, 0.04) !important;
+}
+
+/* Milky Frosted-Glass Audio Card (Semi-translucent so flowing colored light refracts softly!) */
+html[data-theme='glass-light'] .sf-card {
+  background: linear-gradient(
+    150deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.44) 100%
+  ) !important;
+  border: 1px solid rgba(255, 255, 255, 0.86) !important;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.96),
+    0 8px 22px -10px rgba(24, 24, 27, 0.07);
+}
+
+html[data-theme='glass-light'] .sf-card:hover {
+  background: linear-gradient(
+    150deg,
+    rgba(255, 255, 255, 0.86) 0%,
+    rgba(255, 255, 255, 0.60) 100%
+  ) !important;
+  border-color: rgba(255, 255, 255, 0.98) !important;
+  box-shadow:
+    inset 0 1px 0 0 #ffffff,
+    0 10px 20px -8px rgba(37, 99, 235, 0.18),
+    0 4px 10px -3px rgba(37, 99, 235, 0.10) !important;
+}
+
+html[data-theme='glass-light'] .sf-card.is-selected,
+html[data-theme='glass-light'] .sf-card.is-auditioning {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(235, 244, 255, 0.78) 100%
+  ) !important;
+  border-color: rgba(59, 130, 246, 0.52) !important;
+  box-shadow:
+    inset 0 1px 0 0 #ffffff,
+    0 10px 24px -8px rgba(37, 99, 235, 0.20) !important;
+}
+
+html[data-theme='glass-light'] .sf-card-well {
+  background: rgba(255, 255, 255, 0.46) !important;
+  box-shadow: inset 0 1px 2px rgba(24, 24, 27, 0.04);
+}
+
+html[data-theme='glass-light'] .sf-primary-cta {
+  background: #18181b !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 16px -4px rgba(24, 24, 27, 0.25) !important;
+}
+
+html[data-theme='glass-light'] .sf-primary-cta:hover {
+  background: #27272a !important;
+}
+
+html[data-theme='glass-light'] .sf-dock {
+  background: linear-gradient(
+    165deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 255, 255, 0.56) 100%
+  ) !important;
+  backdrop-filter: blur(26px) saturate(145%);
+  -webkit-backdrop-filter: blur(26px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.88) !important;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 -8px 28px rgba(24, 24, 27, 0.07) !important;
+}
+
+html[data-theme='glass-light'] .sf-dock-well {
+  background: rgba(255, 255, 255, 0.52) !important;
+  border-color: rgba(255, 255, 255, 0.84) !important;
+}
+
+html[data-theme='glass-light'] .sf-glass-modal {
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(248, 249, 245, 0.78) 100%
+  ) !important;
+  backdrop-filter: blur(28px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.92) !important;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 24px 60px rgba(24, 24, 27, 0.14) !important;
+}

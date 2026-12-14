@@ -1,0 +1,49 @@
+{
+  "name": "soundflow",
+  "version": "1.1.0",
+  "description": "Local desktop music & SFX organizer with waveform preview, clip trimming, and native drag-and-drop to video editors.",
+  "author": "SoundFlow Studio",
+  "main": "dist-electron/main.cjs",
+  "scripts": {
+    "dev:vite": "vite",
+    "build:electron": "node scripts/build-electron.mjs",
+    "dev": "concurrently -k \"npm run dev:vite\" \"wait-on http://127.0.0.1:5173 && npm run build:electron && electron .\"",
+    "build": "vite build && npm run build:electron",
+    "start": "npm run build && electron .",
+    "package": "npm run build && electron-builder --win --x64 --config electron-builder.json",
+    "package:mac:arm64": "npm run build && electron-builder --mac dmg --arm64 --config electron-builder.json",
+    "package:mac:x64": "npm run build && electron-builder --mac dmg --x64 --config electron-builder.json"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "music-metadata": "^10.6.3",
+    "pinyin-pro": "^3.29.5",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "sql.js": "^1.12.0",
+    "wavesurfer.js": "^7.8.11"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@types/sql.js": "^1.4.9",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "concurrently": "^9.1.0",
+    "electron": "^33.2.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.24.2",
+    "ffmpeg-static": "^5.3.0",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.6",
+    "wait-on": "^8.0.1"
+  },
+  "allowScripts": {
+    "electron@33.4.11": true,
+    "esbuild@0.24.2": true,
+    "esbuild@0.25.12": true
+  }
+}

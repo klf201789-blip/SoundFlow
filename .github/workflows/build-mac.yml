@@ -1,0 +1,62 @@
+name: Build macOS DMG
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build-mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x64]
+
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --ignore-scripts
+
+      - name: Run esbuild binary setup
+        run: node node_modules/esbuild/install.js || true
+
+      - name: Generate 512x512 Retina Icon
+        run: node scripts/generate-icon.mjs
+
+      - name: Download macOS static FFmpeg (${{ matrix.arch }})
+        env:
+          npm_config_platform: darwin
+          npm_config_arch: ${{ matrix.arch }}
+        run: |
+          rm -f node_modules/ffmpeg-static/ffmpeg
+          node node_modules/ffmpeg-static/install.js
+          mkdir -p build/bin
+          cp node_modules/ffmpeg-static/ffmpeg build/bin/ffmpeg
+          chmod +x build/bin/ffmpeg
+          file build/bin/ffmpeg
+
+      - name: Build & Package macOS DMG (${{ matrix.arch }})
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm run build
+          npx electron-builder --mac dmg --${{ matrix.arch }} --config electron-builder.json --publish never
+
+      - name: Verify generated DMG
+        run: ls -lh release/*.dmg
+
+      - name: Upload macOS DMG (${{ matrix.arch }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: SoundFlow-mac-${{ matrix.arch }}-dmg
+          path: release/*.dmg
+          if-no-files-found: error
