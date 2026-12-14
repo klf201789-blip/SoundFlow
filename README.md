@@ -98,6 +98,6 @@ npm run package:mac:x64     # Intel Mac
 
 ---
 
-## 开源协议与支持
+## 开源协议
 
-本项目基于 [MIT License](LICENSE) 开源，所有功能永久免费开放。如果这款小工具为你省下了一点找音效、裁片段的时间，欢迎在软件「偏好设置」底部随心请作者喝杯咖啡 ☕
+本项目基于 [MIT License](LICENSE) 开源。
