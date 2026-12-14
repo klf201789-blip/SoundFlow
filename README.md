@@ -28,30 +28,7 @@
 - **原生拖拽直达剪辑软件时间轴**  
   无论是整条音频还是刚刚框选好的高潮片段，按住即可直接拖入 **剪映专业版、Premiere Pro、DaVinci Resolve（达芬奇）、Final Cut Pro、After Effects** 时间轴，也支持 `Ctrl/Cmd + C` 直接复制文件粘贴。
 - **四套高颜值圆角主题 + 字号无级缩放**  
-  顶栏右上角四枚图标可一键切换界面风格，并支持 `85%–130%` 界面字号实时调节：
-
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/theme-glass-light.png" width="420" alt="凝雾毛玻璃主题" /><br />
-      <sub>✨ <b>凝雾毛玻璃（默认）</b> · 浅雾磨砂 + 柔和动态流光</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/theme-glass-dark.png" width="420" alt="曜石毛玻璃主题" /><br />
-      <sub>💎 <b>曜石毛玻璃</b> · 暗晶烟熏 + 翡翠折射高光</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/theme-light.png" width="420" alt="纯净白主题" /><br />
-      <sub>☀️ <b>纯净白</b> · 清爽通透浅色工作室</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/theme-dark.png" width="420" alt="深邃黑主题" /><br />
-      <sub>🌙 <b>深邃黑</b> · 低眩光夜间剪辑</sub>
-    </td>
-  </tr>
-</table>
+  默认启用 **「凝雾毛玻璃」** 柔和动态流光主题，顶栏右上角可一键切换 **曜石毛玻璃 / 纯净白 / 深邃黑** 四套圆角浮岛风格，并支持 `85%–130%` 界面字号实时调节。
 
 ---
 
