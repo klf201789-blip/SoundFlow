@@ -5,9 +5,12 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-mac:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
 
     steps:
       - name: Checkout repository
@@ -51,12 +54,14 @@ jobs:
           chmod +x build/bin/ffmpeg
           npx electron-builder --mac dmg --x64 --config electron-builder.json --publish never
 
-      - name: Verify generated DMGs
-        run: ls -lh release/*.dmg
-
-      - name: Upload macOS DMG Installers
+      - name: Upload macOS DMG Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: SoundFlow-macOS-DMGs
           path: release/*.dmg
           if-no-files-found: error
+
+      - name: Auto-attach DMGs to GitHub Release v1.1.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload v1.1.0 release/*.dmg --clobber || true
