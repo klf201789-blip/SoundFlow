@@ -4,9 +4,11 @@ import {
   clipboard,
   dialog,
   ipcMain,
+  Menu,
   nativeImage,
   protocol,
   shell,
+  Tray,
 } from 'electron';
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
@@ -39,6 +41,8 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 let mainWindow: BrowserWindow | null = null;
+let tray: Tray | null = null;
+let isQuitting = false;
 let db: SoundFlowDB;
 let dragIcon: Electron.NativeImage;
 
@@ -256,6 +260,13 @@ function createWindow(): void {
       sandbox: false,
       backgroundThrottling: true,
     },
+  });
+
+  mainWindow.on('close', (e) => {
+    if (!isQuitting) {
+      e.preventDefault();
+      mainWindow?.hide();
+    }
   });
 
   mainWindow.on('maximize', () => {
@@ -578,6 +589,7 @@ function registerIpcHandlers(): void {
   );
 
   ipcMain.handle('update:install', async (_event, filePath: string) => {
+    isQuitting = true;
     return launchUpdateInstaller(filePath);
   });
 
@@ -588,26 +600,89 @@ function registerIpcHandlers(): void {
   });
 }
 
-app.whenReady().then(async () => {
-  dragIcon = createDragBadgeIcon();
-  db = new SoundFlowDB(app.getPath('userData'), app.getPath('documents'));
-  await db.init();
+function showMainWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) {
+    mainWindow.restore();
+  }
+  if (!mainWindow.isVisible()) {
+    mainWindow.show();
+  }
+  mainWindow.focus();
+}
 
-  registerMediaProtocol();
-  registerIpcHandlers();
-  createWindow();
+function createTray(): void {
+  if (tray) return;
+  const iconCandidate = path.join(__dirname, '..', 'build', 'icon.png');
+  let trayIcon = fs.existsSync(iconCandidate)
+    ? nativeImage.createFromPath(iconCandidate)
+    : dragIcon;
+  if (!trayIcon.isEmpty()) {
+    const size = process.platform === 'darwin' ? 18 : 16;
+    trayIcon = trayIcon.resize({ width: size, height: size, quality: 'best' });
+  }
 
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  tray = new Tray(trayIcon);
+  tray.setToolTip('SoundFlow — 本地音效与配乐工作台');
+
+  const contextMenu = Menu.buildFromTemplate([
+    {
+      label: '打开 SoundFlow',
+      click: () => showMainWindow(),
+    },
+    { type: 'separator' },
+    {
+      label: '退出 SoundFlow',
+      click: () => {
+        isQuitting = true;
+        app.quit();
+      },
+    },
+  ]);
+
+  tray.setContextMenu(contextMenu);
+  tray.on('click', () => showMainWindow());
+  tray.on('double-click', () => showMainWindow());
+}
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    showMainWindow();
   });
-});
+
+  app.whenReady().then(async () => {
+    dragIcon = createDragBadgeIcon();
+    db = new SoundFlowDB(app.getPath('userData'), app.getPath('documents'));
+    await db.init();
+
+    registerMediaProtocol();
+    registerIpcHandlers();
+    createWindow();
+    createTray();
+
+    app.on('activate', () => {
+      showMainWindow();
+    });
+  });
+}
 
 app.on('before-quit', () => {
+  isQuitting = true;
+  if (tray) {
+    tray.destroy();
+    tray = null;
+  }
   db?.persist();
 });
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
+  if (process.platform !== 'darwin' && isQuitting) {
     app.quit();
   }
 });
