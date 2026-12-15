@@ -4,7 +4,7 @@
   <p><strong>专为视频剪辑师与内容创作者打造的本地音效与配乐素材库</strong></p>
   <p>原地零占用索引 · 60fps 悬停即试听 · 灵动岛波形毫秒级截取 · 一键拖入剪映 / PR / 达芬奇 / FCPX</p>
   <p>
-    <img src="https://img.shields.io/badge/version-1.1.0-2563eb?style=flat-square" alt="Version 1.1.0" />
+    <img src="https://img.shields.io/badge/version-1.2.2-2563eb?style=flat-square" alt="Version 1.2.2" />
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-0f172a?style=flat-square" alt="Windows & macOS" />
     <img src="https://img.shields.io/badge/FFmpeg-内置开箱即用-10b981?style=flat-square" alt="Bundled FFmpeg" />
     <img src="https://img.shields.io/badge/license-MIT-64748b?style=flat-square" alt="MIT License" />
@@ -38,9 +38,9 @@
 
 | 操作系统 | 安装包文件 | 适用芯片 / 版本 |
 | :--- | :--- | :--- |
-| **Windows** | `SoundFlow-Setup-1.1.0.exe` | Windows 10 / 11 (64-bit) |
-| **macOS (Apple 芯片)** | `SoundFlow-1.1.0-mac-arm64.dmg` | Apple M1 / M2 / M3 / M4 系列芯片 |
-| **macOS (Intel 芯片)** | `SoundFlow-1.1.0-mac-x64.dmg` | Intel 处理器款 Mac |
+| **Windows** | `SoundFlow-Setup-1.2.2.exe` | Windows 10 / 11 (64-bit) |
+| **macOS (Apple 芯片)** | `SoundFlow-1.2.2-mac-arm64.dmg` | Apple M1 / M2 / M3 / M4 系列芯片 |
+| **macOS (Intel 芯片)** | `SoundFlow-1.2.2-mac-x64.dmg` | Intel 处理器款 Mac |
 
 ### 安装小贴士
 - **Windows 用户**：个人开源项目未购买付费企业证书，首次运行安装程序若弹出 Windows 蓝色提示框，点击 **「更多信息」→「仍要运行」** 即可正常安装。
