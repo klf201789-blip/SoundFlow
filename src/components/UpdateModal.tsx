@@ -82,7 +82,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ updateInfo, onClose })
 
   return (
     <div className="fixed inset-0 z-50 bg-zinc-950/40 backdrop-blur-[4px] flex items-center justify-center p-4">
-      <div className="sf-glass-modal sf-popover-in w-full max-w-md bg-white dark:bg-[#181b23] ring-1 ring-black/[0.06] dark:ring-white/[0.08] rounded-3xl shadow-2xl overflow-hidden">
+      <div className="sf-glass-modal sf-popover-in w-full max-w-[468px] bg-white dark:bg-[#181b23] ring-1 ring-black/[0.06] dark:ring-white/[0.08] rounded-3xl shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="px-5 py-4 border-b border-[#eceef2] dark:border-white/[0.08] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -182,21 +182,21 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ updateInfo, onClose })
         </div>
 
         {/* Footer Actions */}
-        <div className="px-5 py-3.5 border-t border-[#eceef2] dark:border-white/[0.08] bg-[#fafbfc]/70 dark:bg-white/[0.02] flex items-center justify-between gap-2">
+        <div className="px-5 py-3.5 border-t border-[#eceef2] dark:border-white/[0.08] bg-[#fafbfc]/70 dark:bg-white/[0.02] flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => window.soundflow.openExternalUrl(updateInfo.releaseUrl)}
-            className="inline-flex items-center gap-1 text-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 transition-colors"
+            className="inline-flex items-center gap-1 text-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 transition-colors whitespace-nowrap shrink-0"
           >
-            <ExternalLink className="w-3.5 h-3.5" />
-            <span>前往 GitHub 发布页</span>
+            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+            <span>GitHub 发布页</span>
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-1.5 rounded-xl text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-colors"
+              className="px-3 py-1.5 rounded-full text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-colors whitespace-nowrap shrink-0"
             >
               稍后提醒
             </button>
@@ -206,9 +206,9 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ updateInfo, onClose })
                 type="button"
                 onClick={handleInstallNow}
                 disabled={installing}
-                className="sf-btn-sheen sf-primary-cta inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-sm shadow-blue-600/20 active:scale-95 transition-all disabled:opacity-60"
+                className="sf-btn-sheen sf-primary-cta inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-sm shadow-blue-600/20 active:scale-95 transition-all disabled:opacity-60 whitespace-nowrap shrink-0"
               >
-                <Rocket className="w-3.5 h-3.5" />
+                <Rocket className="w-3.5 h-3.5 shrink-0" />
                 <span>{isMac ? '打开 .dmg 安装包' : '立即安装并重启'}</span>
               </button>
             ) : (
@@ -216,18 +216,18 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ updateInfo, onClose })
                 type="button"
                 onClick={handleStartDownload}
                 disabled={downloading}
-                className="sf-btn-sheen sf-primary-cta inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-sm shadow-blue-600/20 active:scale-95 transition-all disabled:opacity-60"
+                className="sf-btn-sheen sf-primary-cta inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-sm shadow-blue-600/20 active:scale-95 transition-all disabled:opacity-60 whitespace-nowrap shrink-0"
               >
                 {downloading ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                 ) : (
-                  <Download className="w-3.5 h-3.5" />
+                  <Download className="w-3.5 h-3.5 shrink-0" />
                 )}
                 <span>
                   {downloading
                     ? '下载中...'
                     : updateInfo.incrementalSupported && updateInfo.assetSize
-                    ? `立即极速更新 (${formatFileSize(updateInfo.assetSize)})`
+                    ? `立即更新 (${formatFileSize(updateInfo.assetSize)})`
                     : updateInfo.assetSize
                     ? `立即下载 (${formatFileSize(updateInfo.assetSize)})`
                     : '立即下载更新'}

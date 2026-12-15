@@ -1,6 +1,6 @@
 {
   "name": "soundflow",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "description": "Local desktop music & SFX organizer with waveform preview, clip trimming, and native drag-and-drop to video editors.",
   "author": "SoundFlow Studio",
   "main": "dist-electron/main.cjs",

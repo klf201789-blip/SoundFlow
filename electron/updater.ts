@@ -53,11 +53,13 @@ function canHotSwapAsar(): boolean {
   if (!app.isPackaged || process.platform !== 'win32') return false;
   const resDir = process.resourcesPath;
   if (!resDir) return false;
-  const asarPath = path.join(resDir, 'app.asar');
-  if (!fs.existsSync(asarPath)) return false;
+  // IMPORTANT: Do NOT call fs.accessSync on `.../app.asar` directly!
+  // Electron patches node:fs to treat `.asar` paths as read-only virtual archives.
+  // Probe the real `resources` directory by creating & deleting a tiny temp file instead.
+  const probePath = path.join(resDir, `.sf-write-probe-${process.pid}`);
   try {
-    fs.accessSync(resDir, fs.constants.W_OK);
-    fs.accessSync(asarPath, fs.constants.W_OK);
+    fs.writeFileSync(probePath, '1');
+    fs.unlinkSync(probePath);
     return true;
   } catch {
     return false;
@@ -206,9 +208,11 @@ export async function downloadUpdateAsset(
   }
 
   const isAsar = /\.asar$/i.test(assetName);
-  const safeName =
+  const rawSafeName =
     path.basename(assetName) ||
     `SoundFlow-Update${process.platform === 'darwin' ? '.dmg' : '.exe'}`;
+  // Store .asar payload locally as .sfupdate so Electron's virtual ASAR fs patch never intercepts it
+  const safeName = isAsar ? rawSafeName.replace(/\.asar$/i, '.sfupdate') : rawSafeName;
   const saveDir = isAsar ? path.join(os.tmpdir(), 'soundflow-updates') : app.getPath('downloads');
   fs.mkdirSync(saveDir, { recursive: true });
   const targetPath = path.join(saveDir, safeName);
@@ -344,7 +348,11 @@ export async function launchUpdateInstaller(filePath: string): Promise<boolean> 
   if (!filePath || !fs.existsSync(filePath)) return false;
 
   // Case 1: Lightweight ~2 MB app.asar hot-swap on Windows (0 wizard, <2s restart!)
-  if (process.platform === 'win32' && /\.asar$/i.test(filePath) && canHotSwapAsar()) {
+  if (
+    process.platform === 'win32' &&
+    /\.(asar|sfupdate)$/i.test(filePath) &&
+    canHotSwapAsar()
+  ) {
     const destAsar = path.join(process.resourcesPath, 'app.asar');
     const exePath = app.getPath('exe');
     const scriptPath = path.join(os.tmpdir(), 'soundflow-apply-update.cmd');

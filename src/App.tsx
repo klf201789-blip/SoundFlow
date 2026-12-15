@@ -59,7 +59,7 @@ export default function App() {
   const [sortBy, setSortBy] = useState<SortKey>('name');
   const [showInspector, setShowInspector] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
-  const [appVersion, setAppVersion] = useState('1.2.4');
+  const [appVersion, setAppVersion] = useState('1.2.5');
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
