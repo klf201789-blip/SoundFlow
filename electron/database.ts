@@ -646,8 +646,8 @@ export class SoundFlowDB {
         clip_start, clip_end, created_at, modified_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(file_path) DO UPDATE SET
-        folder_id = excluded.folder_id,
-        sub_dir = excluded.sub_dir,
+        folder_id = COALESCE(excluded.folder_id, tracks.folder_id),
+        sub_dir = CASE WHEN excluded.folder_id IS NOT NULL THEN excluded.sub_dir ELSE tracks.sub_dir END,
         file_name = excluded.file_name,
         title = CASE WHEN tracks.title != '' THEN tracks.title ELSE excluded.title END,
         ext = excluded.ext,

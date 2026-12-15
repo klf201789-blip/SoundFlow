@@ -59,7 +59,7 @@ export default function App() {
   const [sortBy, setSortBy] = useState<SortKey>('name');
   const [showInspector, setShowInspector] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
-  const [appVersion, setAppVersion] = useState('1.2.2');
+  const [appVersion, setAppVersion] = useState('1.2.3');
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
@@ -472,20 +472,70 @@ export default function App() {
     const files = Array.from(e.dataTransfer.files);
     if (files.length === 0) return;
 
-    const firstPath = window.soundflow.getPathForFile(files[0]);
-    if (!firstPath) return;
+    const droppedPaths = files
+      .map((f) => {
+        try {
+          return window.soundflow.getPathForFile(f);
+        } catch {
+          return '';
+        }
+      })
+      .filter(Boolean);
+    if (droppedPaths.length === 0) return;
+
+    const autoTagId = activeFilter.type === 'tag' ? activeFilter.tagId : null;
 
     setScanningFolderId('new');
     try {
-      const res = await window.soundflow.addDroppedFolder(firstPath);
-      if (res) {
-        await reloadLibrary();
+      const res = await window.soundflow.importDroppedPaths(droppedPaths, autoTagId);
+      const hasFolders = res.folders.length > 0;
+      const hasTracks = res.importedTracks.length > 0;
+
+      if (!hasFolders && !hasTracks) {
+        notify('未检测到支持的音频文件（支持 WAV / MP3 / FLAC / M4A / OGG 等）', 'info');
+        return;
+      }
+
+      await reloadLibrary();
+
+      if (hasFolders && !hasTracks) {
+        const firstFolder = res.folders[0];
         handleSelectFilter({
           type: 'folder',
-          folderId: res.folder.id,
-          label: res.folder.name,
+          folderId: firstFolder.folder.id,
+          label: firstFolder.folder.name,
         });
-        notify(`已索引「${res.folder.name}」：共 ${res.total} 条音频`, 'success');
+        const totalAll = res.folders.reduce((sum, f) => sum + f.total, 0);
+        notify(
+          res.folders.length === 1
+            ? `已关联「${firstFolder.folder.name}」：共 ${firstFolder.total} 条音频`
+            : `已关联 ${res.folders.length} 个文件夹：共 ${totalAll} 条音频`,
+          'success'
+        );
+      } else if (hasTracks && !hasFolders) {
+        if (
+          activeFilter.type === 'folder' ||
+          activeFilter.type === 'favorites' ||
+          activeFilter.type === 'clips'
+        ) {
+          handleSelectFilter({ type: 'all', label: '全部音频' });
+        }
+        setSelectedTrackId(res.importedTracks[0].id);
+        const tagSuffix =
+          autoTagId !== null ? `，并已归入「${activeFilter.label}」` : '';
+        notify(
+          res.importedTracks.length === 1
+            ? `已导入音频「${res.importedTracks[0].title}」${tagSuffix}`
+            : `已导入 ${res.importedTracks.length} 条音频文件${tagSuffix}`,
+          'success'
+        );
+      } else {
+        handleSelectFilter({ type: 'all', label: '全部音频' });
+        setSelectedTrackId(res.importedTracks[0].id);
+        notify(
+          `已导入 ${res.importedTracks.length} 条单个音频并关联 ${res.folders.length} 个文件夹`,
+          'success'
+        );
       }
     } finally {
       setScanningFolderId(null);
@@ -626,9 +676,35 @@ export default function App() {
 
   const handleDropTracksToTag = useCallback(
     async (tagId: number, droppedFilePaths: string[]) => {
+      setIsDraggingFolderOver(false);
       const ids = resolveDraggedTrackIds(droppedFilePaths);
       draggingTrackIdsRef.current = null;
       setIsDraggingTracks(false);
+
+      // If dragged from OS Explorer/Finder directly onto a sidebar category, import & classify in one step!
+      if (ids.length === 0 && droppedFilePaths.length > 0) {
+        setScanningFolderId('new');
+        try {
+          const res = await window.soundflow.importDroppedPaths(droppedFilePaths, tagId);
+          if (res.importedTracks.length > 0 || res.folders.length > 0) {
+            await reloadLibrary();
+            const targetTag = tags.find((t) => t.id === tagId);
+            if (res.importedTracks.length > 0) {
+              setSelectedTrackId(res.importedTracks[0].id);
+              notify(
+                `已导入 ${res.importedTracks.length} 条音频并归入「${targetTag?.name || '分类'}」`,
+                'success'
+              );
+            } else {
+              notify(`已关联 ${res.folders.length} 个文件夹`, 'success');
+            }
+          }
+        } finally {
+          setScanningFolderId(null);
+        }
+        return;
+      }
+
       if (ids.length === 0) return;
 
       const updatedTracks = await window.soundflow.assignTagToTracks(ids, tagId);
@@ -659,15 +735,16 @@ export default function App() {
         'success'
       );
     },
-    [resolveDraggedTrackIds, tags, notify]
+    [resolveDraggedTrackIds, reloadLibrary, tags, notify]
   );
 
   const handleDropTracksToGroup = useCallback(
     async (groupName: string, droppedFilePaths: string[]) => {
+      setIsDraggingFolderOver(false);
       const ids = resolveDraggedTrackIds(droppedFilePaths);
       draggingTrackIdsRef.current = null;
       setIsDraggingTracks(false);
-      if (ids.length === 0) return;
+      if (ids.length === 0 && droppedFilePaths.length === 0) return;
 
       let targetTag = tags.find((t) => (t.groupName || '自定义标签') === groupName);
       if (!targetTag) {
@@ -1224,8 +1301,8 @@ export default function App() {
           className="fixed inset-4 z-50 rounded-2xl border-2 border-dashed border-blue-500 bg-white/90 backdrop-blur-sm flex flex-col items-center justify-center pointer-events-none shadow-2xl"
         >
           <FolderPlus className="w-11 h-11 text-blue-600 mb-2.5" />
-          <div className="text-base font-bold text-zinc-900">松开鼠标即可关联该音效文件夹</div>
-          <div className="text-xs text-zinc-500 mt-1">原地索引 · 零空间占用</div>
+          <div className="text-base font-bold text-zinc-900">松开鼠标即可导入音频或关联文件夹</div>
+          <div className="text-xs text-zinc-500 mt-1">拖入单个/多个音频直接导入 · 拖入文件夹原地索引</div>
         </div>
       )}
 

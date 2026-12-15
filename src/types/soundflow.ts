@@ -87,6 +87,12 @@ export interface ScanResult {
   total: number;
 }
 
+export interface ImportDroppedResult {
+  folders: ScanResult[];
+  importedTracks: TrackRecord[];
+  skippedCount: number;
+}
+
 export interface LibrarySnapshot {
   folders: FolderRecord[];
   tagGroups: TagGroupRecord[];
@@ -130,6 +136,10 @@ export interface SoundFlowAPI {
   getLibrary: () => Promise<LibrarySnapshot>;
   pickAndAddFolder: () => Promise<ScanResult | null>;
   addDroppedFolder: (folderPath: string) => Promise<ScanResult | null>;
+  importDroppedPaths: (
+    paths: string[],
+    autoTagId?: number | null
+  ) => Promise<ImportDroppedResult>;
   rescanFolder: (folderId: number) => Promise<ScanResult | null>;
   removeFolder: (folderId: number) => Promise<boolean>;
 

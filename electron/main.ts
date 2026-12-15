@@ -18,7 +18,7 @@ import zlib from 'node:zlib';
 import { SoundFlowDB } from './database';
 import { checkFfmpegSync, trimAudioAsync, trimAudioSync } from './ffmpeg';
 import { extractAudioPeaks } from './peaks';
-import { readAudioMetadata, scanFolderIntoDB } from './scanner';
+import { importDroppedPaths, readAudioMetadata, scanFolderIntoDB } from './scanner';
 import { checkForUpdates, downloadUpdateAsset, launchUpdateInstaller } from './updater';
 import type {
   AppSettings,
@@ -333,9 +333,16 @@ function registerIpcHandlers(): void {
   ipcMain.handle('folder:addDropped', async (_event, folderPath: string) => {
     if (!folderPath || !fs.existsSync(folderPath)) return null;
     const stat = fs.statSync(folderPath);
-    const targetDir = stat.isDirectory() ? folderPath : path.dirname(folderPath);
-    return scanFolderIntoDB(db, targetDir);
+    if (!stat.isDirectory()) return null;
+    return scanFolderIntoDB(db, folderPath);
   });
+
+  ipcMain.handle(
+    'library:importDroppedPaths',
+    async (_event, paths: string[], autoTagId?: number | null) => {
+      return importDroppedPaths(db, paths, autoTagId);
+    }
+  );
 
   ipcMain.handle('folder:rescan', async (_event, folderId: number) => {
     const folder = db.getFolderById(folderId);

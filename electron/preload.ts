@@ -12,6 +12,8 @@ const api: SoundFlowAPI = {
   getLibrary: () => ipcRenderer.invoke('library:get'),
   pickAndAddFolder: () => ipcRenderer.invoke('folder:pickAndAdd'),
   addDroppedFolder: (folderPath: string) => ipcRenderer.invoke('folder:addDropped', folderPath),
+  importDroppedPaths: (paths: string[], autoTagId?: number | null) =>
+    ipcRenderer.invoke('library:importDroppedPaths', paths, autoTagId ?? null),
   rescanFolder: (folderId: number) => ipcRenderer.invoke('folder:rescan', folderId),
   removeFolder: (folderId: number) => ipcRenderer.invoke('folder:remove', folderId),
 

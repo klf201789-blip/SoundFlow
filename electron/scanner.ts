@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseFile } from 'music-metadata';
 import type { SoundFlowDB } from './database';
-import type { ScanResult } from '../src/types/soundflow';
+import type { ImportDroppedResult, ScanResult, TrackRecord } from '../src/types/soundflow';
 
 const AUDIO_EXTENSIONS = new Set([
   '.wav',
@@ -16,6 +16,10 @@ const AUDIO_EXTENSIONS = new Set([
   '.opus',
   '.wma',
 ]);
+
+export function isAudioFilePath(filePath: string): boolean {
+  return AUDIO_EXTENSIONS.has(path.extname(filePath).toLowerCase());
+}
 
 function walkAudioFiles(dir: string, acc: string[] = []): string[] {
   let entries: fs.Dirent[];
@@ -152,5 +156,77 @@ export async function scanFolderIntoDB(
     updated,
     removed: removedIds.length,
     total: refreshed.trackCount,
+  };
+}
+
+/**
+ * Smartly handles dragging 1 or more audio files and/or folders from OS file explorer:
+ * - Directories are associated & scanned as local source folders.
+ * - Individual audio files are imported standalone (folderId: null) WITHOUT associating their parent folder.
+ * - Optionally auto-assigns a target category tag (e.g. when dropped onto a sidebar category or inside a category view).
+ */
+export async function importDroppedPaths(
+  db: SoundFlowDB,
+  rawPaths: string[],
+  autoTagId?: number | null
+): Promise<ImportDroppedResult> {
+  const folders: ScanResult[] = [];
+  const importedTrackIds: number[] = [];
+  let skippedCount = 0;
+
+  const uniquePaths = Array.from(
+    new Set((rawPaths || []).map((p) => (p ? path.resolve(p) : '')).filter(Boolean))
+  );
+
+  for (const absPath of uniquePaths) {
+    if (!fs.existsSync(absPath)) {
+      skippedCount++;
+      continue;
+    }
+
+    let stat: fs.Stats;
+    try {
+      stat = fs.statSync(absPath);
+    } catch {
+      skippedCount++;
+      continue;
+    }
+
+    if (stat.isDirectory()) {
+      const scanRes = await scanFolderIntoDB(db, absPath);
+      folders.push(scanRes);
+    } else if (stat.isFile()) {
+      if (!isAudioFilePath(absPath)) {
+        skippedCount++;
+        continue;
+      }
+      const meta = await readAudioMetadata(absPath);
+      const trackId = db.upsertTrack({
+        folderId: null,
+        subDir: '',
+        ...meta,
+      });
+      importedTrackIds.push(trackId);
+    }
+  }
+
+  if (importedTrackIds.length > 0) {
+    if (autoTagId && Number.isFinite(autoTagId)) {
+      db.assignTagToTracks(importedTrackIds, autoTagId);
+    } else {
+      db.persist();
+    }
+  }
+
+  const importedTracks: TrackRecord[] = [];
+  for (const id of importedTrackIds) {
+    const tr = db.getTrackById(id);
+    if (tr) importedTracks.push(tr);
+  }
+
+  return {
+    folders,
+    importedTracks,
+    skippedCount,
   };
 }
