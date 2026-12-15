@@ -2,11 +2,14 @@ import React, { useState } from 'react';
 import {
   CheckCircle2,
   Coffee,
+  Download,
   FolderOpen,
   Gem,
+  Loader2,
   Moon,
   Palette,
   QrCode,
+  RefreshCw,
   RotateCcw,
   Sparkles,
   Sun,
@@ -14,11 +17,16 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import type { AppSettings, ThemeMode } from '../types/soundflow';
+import type { AppSettings, ThemeMode, UpdateInfo } from '../types/soundflow';
 
 interface SettingsModalProps {
   settings: AppSettings;
   ffmpegAvailable: boolean;
+  appVersion: string;
+  updateInfo: UpdateInfo | null;
+  checkingUpdate: boolean;
+  onCheckForUpdates: () => Promise<void>;
+  onOpenUpdateModal: () => void;
   onChangeTheme: (theme: ThemeMode) => void;
   onPreviewFontScale: (scale: number) => void;
   onClose: () => void;
@@ -91,6 +99,11 @@ const FONT_PRESETS: Array<{ label: string; desc: string; value: number }> = [
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   settings,
   ffmpegAvailable,
+  appVersion,
+  updateInfo,
+  checkingUpdate,
+  onCheckForUpdates,
+  onOpenUpdateModal,
   onChangeTheme,
   onPreviewFontScale,
   onClose,
@@ -346,6 +359,66 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </span>
                 </>
               )}
+            </div>
+          </div>
+
+          {/* Software Version & In-App Update Check */}
+          <div className="pt-3 border-t border-[#eceef2] dark:border-white/[0.08]">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                  <span>软件版本与更新</span>
+                  <span className="px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-white/[0.08] text-zinc-600 dark:text-zinc-300 font-mono text-[10.5px]">
+                    v{appVersion}
+                  </span>
+                </div>
+                <div className="mt-1 text-[11.5px] text-zinc-500 dark:text-zinc-400">
+                  {checkingUpdate ? (
+                    <span>正在连接更新服务器检测最新版本...</span>
+                  ) : updateInfo?.error ? (
+                    <span className="text-rose-500">{updateInfo.error}</span>
+                  ) : updateInfo?.hasUpdate ? (
+                    <span className="text-blue-600 dark:text-blue-400 font-medium">
+                      发现新版本 v{updateInfo.latestVersion}，支持应用内一键加速下载更新
+                    </span>
+                  ) : updateInfo ? (
+                    <span className="text-emerald-600 dark:text-emerald-400">
+                      当前已是最新版本
+                    </span>
+                  ) : (
+                    <span>启动时会自动静默检测新版本，覆盖安装保留全部本地数据</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                {updateInfo?.hasUpdate && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenUpdateModal();
+                    }}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-2xs active:scale-95 transition-all"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>立即更新</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onCheckForUpdates}
+                  disabled={checkingUpdate}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#1f232e] hover:bg-[#f4f5f8] dark:hover:bg-[#262b38] ring-1 ring-black/[0.08] dark:ring-white/[0.1] text-xs font-medium text-zinc-700 dark:text-zinc-200 shadow-2xs active:scale-95 transition-all disabled:opacity-50"
+                >
+                  {checkingUpdate ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw className="w-3.5 h-3.5" />
+                  )}
+                  <span>检查更新</span>
+                </button>
+              </div>
             </div>
           </div>
 

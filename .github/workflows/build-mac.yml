@@ -61,7 +61,9 @@ jobs:
           path: release/*.dmg
           if-no-files-found: error
 
-      - name: Auto-attach DMGs to GitHub Release v1.1.0
+      - name: Auto-attach DMGs to matching GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload v1.1.0 release/*.dmg --clobber || true
+        run: |
+          TAG="v$(node -p "require('./package.json').version")"
+          gh release upload "$TAG" release/*.dmg --clobber || true

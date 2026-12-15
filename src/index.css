@@ -216,6 +216,11 @@ html[data-theme='glass-dark'] ::part(region-handle-right) {
     0 3px 8px -3px rgba(37, 99, 235, 0.10);
 }
 
+.sf-card-motion:active {
+  transform: translateY(-1px) scale(0.986);
+  transition-duration: 90ms;
+}
+
 html.dark .sf-card-motion:hover {
   box-shadow:
     0 10px 18px -8px rgba(59, 130, 246, 0.26),
@@ -923,4 +928,247 @@ html[data-theme='glass-light'] .sf-glass-modal {
   box-shadow:
     inset 0 1px 0 #ffffff,
     0 24px 60px rgba(24, 24, 27, 0.14) !important;
+}
+
+/* Eagle-style Item Display Scale Slider */
+.sf-zoom-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  outline: none;
+  cursor: pointer;
+}
+
+.sf-zoom-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 1.5px solid #3b82f6;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.sf-zoom-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+  box-shadow: 0 2px 6px rgba(59, 130, 246, 0.35);
+}
+
+html.dark .sf-zoom-slider::-webkit-slider-thumb {
+  background: #f8fafc;
+  border-color: #60a5fa;
+}
+
+/* =======================================================================
+   C. CLASSIC PURE WHITE (light) & CLASSIC DEEP DARK (dark)
+   Tactile Selection Glow, Specular Rim & Physical Click Feedback
+   (Brings the exact 3D interactive selection feel of Glass themes to Classic!)
+   ======================================================================= */
+
+/* Shared List-View Row Tactile Transition & Selection Across All 4 Themes */
+.sf-list-row {
+  border: 1px solid transparent;
+  transition:
+    transform 0.18s cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 0.22s cubic-bezier(0.2, 0, 0, 1),
+    background-color 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.sf-list-row:active {
+  transform: scale(0.992);
+  transition-duration: 85ms;
+}
+
+html[data-theme='glass-light'] .sf-list-row.is-selected,
+html[data-theme='glass-light'] .sf-list-row.is-auditioning {
+  background: linear-gradient(
+    95deg,
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(235, 244, 255, 0.82) 100%
+  ) !important;
+  border-color: rgba(59, 130, 246, 0.48) !important;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 8px 20px -8px rgba(37, 99, 235, 0.20) !important;
+}
+
+html[data-theme='glass-dark'] .sf-list-row.is-selected,
+html[data-theme='glass-dark'] .sf-list-row.is-auditioning {
+  background: linear-gradient(
+    95deg,
+    rgba(16, 185, 129, 0.26) 0%,
+    rgba(8, 24, 20, 0.56) 100%
+  ) !important;
+  border-color: rgba(52, 211, 153, 0.48) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(167, 243, 208, 0.30),
+    0 8px 20px -8px rgba(16, 185, 129, 0.28) !important;
+}
+
+/* ---------------- C1. CLASSIC PURE WHITE (light) ---------------- */
+html[data-theme='light'] .sf-shell {
+  background-color: #eef1f6 !important;
+}
+
+html[data-theme='light'] .sf-sidebar,
+html[data-theme='light'] .sf-inspector {
+  background-color: #f8f9fc !important;
+  border: 1px solid rgba(226, 232, 240, 0.95) !important;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 10px 26px -12px rgba(15, 23, 42, 0.07);
+}
+
+html[data-theme='light'] .sf-topbar {
+  background-color: #fbfcfe !important;
+  border: 1px solid rgba(226, 232, 240, 0.95) !important;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 8px 22px -12px rgba(15, 23, 42, 0.06);
+}
+
+/* Luminous Raised Pill for Active Sidebar Folder / Tab / Subfolder in Pure White */
+html[data-theme='light'] .sf-nav-active {
+  background: linear-gradient(135deg, #eef5ff 0%, #ffffff 100%) !important;
+  border: 1px solid rgba(59, 130, 246, 0.38) !important;
+  color: #1d4ed8 !important;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 6px 14px -6px rgba(37, 99, 235, 0.22),
+    0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+
+html[data-theme='light'] .sf-card {
+  background: linear-gradient(160deg, #ffffff 0%, #fafbfe 100%) !important;
+  border: 1px solid rgba(226, 232, 240, 0.95) !important;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 4px 14px -6px rgba(15, 23, 42, 0.06);
+}
+
+html[data-theme='light'] .sf-card:hover {
+  border-color: rgba(147, 197, 253, 0.85) !important;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 10px 22px -8px rgba(37, 99, 235, 0.18),
+    0 4px 10px -3px rgba(37, 99, 235, 0.09) !important;
+}
+
+html[data-theme='light'] .sf-card.is-selected,
+html[data-theme='light'] .sf-card.is-auditioning {
+  background: linear-gradient(145deg, #f4f8ff 0%, #e4efff 100%) !important;
+  border-color: rgba(59, 130, 246, 0.62) !important;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 0 0 1px rgba(59, 130, 246, 0.14),
+    0 12px 26px -8px rgba(37, 99, 235, 0.24) !important;
+}
+
+html[data-theme='light'] .sf-list-row:hover {
+  background-color: #ffffff !important;
+  border-color: rgba(203, 213, 225, 0.75) !important;
+  box-shadow: 0 4px 12px -6px rgba(15, 23, 42, 0.08);
+}
+
+html[data-theme='light'] .sf-list-row.is-selected,
+html[data-theme='light'] .sf-list-row.is-auditioning {
+  background: linear-gradient(95deg, #eef5ff 0%, #ffffff 100%) !important;
+  border-color: rgba(59, 130, 246, 0.55) !important;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 8px 20px -8px rgba(37, 99, 235, 0.22) !important;
+}
+
+/* ---------------- C2. CLASSIC DEEP DARK (dark) ---------------- */
+html[data-theme='dark'] .sf-shell {
+  background-color: #0b0d12 !important;
+}
+
+html[data-theme='dark'] .sf-sidebar,
+html[data-theme='dark'] .sf-inspector {
+  background: linear-gradient(165deg, #161923 0%, #12151d 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 16px 36px -14px rgba(0, 0, 0, 0.68);
+}
+
+html[data-theme='dark'] .sf-topbar {
+  background: linear-gradient(165deg, #171b25 0%, #13161f 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 12px 28px -12px rgba(0, 0, 0, 0.6);
+}
+
+/* Glowing Sapphire Pill for Active Sidebar Folder / Tab / Subfolder in Deep Dark */
+html[data-theme='dark'] .sf-nav-active {
+  background: linear-gradient(
+    95deg,
+    rgba(59, 130, 246, 0.28) 0%,
+    rgba(37, 99, 235, 0.09) 100%
+  ) !important;
+  border: 1px solid rgba(96, 165, 250, 0.44) !important;
+  color: #eff6ff !important;
+  box-shadow:
+    inset 0 1px 0 rgba(191, 219, 254, 0.24),
+    0 6px 16px -6px rgba(0, 0, 0, 0.55) !important;
+}
+
+html[data-theme='dark'] .sf-card {
+  background: linear-gradient(150deg, #1b1f2b 0%, #151822 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.075) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 10px 24px -10px rgba(0, 0, 0, 0.58);
+}
+
+html[data-theme='dark'] .sf-card:hover {
+  border-color: rgba(96, 165, 250, 0.36) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 10px 22px -8px rgba(59, 130, 246, 0.28),
+    0 4px 10px -3px rgba(37, 99, 235, 0.18) !important;
+}
+
+html[data-theme='dark'] .sf-card.is-selected,
+html[data-theme='dark'] .sf-card.is-auditioning {
+  background: linear-gradient(
+    140deg,
+    rgba(37, 99, 235, 0.32) 0%,
+    rgba(23, 37, 84, 0.36) 56%,
+    rgba(59, 130, 246, 0.14) 100%
+  ) !important;
+  background-color: #141d2f !important;
+  border-color: rgba(96, 165, 250, 0.58) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(191, 219, 254, 0.34),
+    0 12px 26px -10px rgba(37, 99, 235, 0.36) !important;
+}
+
+html[data-theme='dark'] .sf-card-well {
+  background: rgba(9, 11, 16, 0.56) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme='dark'] .sf-list-row:hover {
+  background-color: rgba(255, 255, 255, 0.045) !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+}
+
+html[data-theme='dark'] .sf-list-row.is-selected,
+html[data-theme='dark'] .sf-list-row.is-auditioning {
+  background: linear-gradient(
+    95deg,
+    rgba(37, 99, 235, 0.30) 0%,
+    rgba(23, 37, 84, 0.34) 100%
+  ) !important;
+  border-color: rgba(96, 165, 250, 0.52) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(191, 219, 254, 0.26),
+    0 8px 20px -8px rgba(37, 99, 235, 0.32) !important;
 }

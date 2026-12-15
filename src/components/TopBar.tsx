@@ -16,6 +16,8 @@ import {
   Square,
   Sun,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import type { ThemeMode } from '../types/soundflow';
 
@@ -41,6 +43,8 @@ interface TopBarProps {
   onFormatChange: (fmt: string) => void;
   viewMode: ViewMode;
   onViewModeChange: (mode: ViewMode) => void;
+  itemScale: number;
+  onItemScaleChange: (scale: number) => void;
   hoverPreviewEnabled: boolean;
   onToggleHoverPreview: () => void;
   sortBy: SortKey;
@@ -51,6 +55,9 @@ interface TopBarProps {
   onToggleInspector: () => void;
   onAddFolder: () => void;
   onOpenSettings: () => void;
+  hasUpdate?: boolean;
+  latestVersion?: string;
+  onOpenUpdate?: () => void;
   isScanning: boolean;
 }
 
@@ -98,6 +105,8 @@ export const TopBar: React.FC<TopBarProps> = React.memo(
     onFormatChange,
     viewMode,
     onViewModeChange,
+    itemScale,
+    onItemScaleChange,
     hoverPreviewEnabled,
     onToggleHoverPreview,
     sortBy,
@@ -108,6 +117,9 @@ export const TopBar: React.FC<TopBarProps> = React.memo(
     onToggleInspector,
     onAddFolder,
     onOpenSettings,
+    hasUpdate = false,
+    latestVersion,
+    onOpenUpdate,
     isScanning,
   }) => {
     const activeSortIdx = Math.max(
@@ -250,12 +262,27 @@ export const TopBar: React.FC<TopBarProps> = React.memo(
               <PanelRight className="w-4 h-4" />
             </button>
 
+            {hasUpdate && onOpenUpdate && (
+              <button
+                type="button"
+                onClick={onOpenUpdate}
+                title={`发现新版本 v${latestVersion || ''}，点击查看更新`}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-500/15 hover:bg-blue-500/25 text-blue-600 dark:text-blue-400 text-[11px] font-semibold active:scale-95 transition-all"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+                <span>新版本</span>
+              </button>
+            )}
+
             <button
               onClick={onOpenSettings}
               title="偏好设置"
-              className="w-7 h-7 rounded-full flex items-center justify-center text-zinc-500 dark:text-zinc-400 hover:bg-black/[0.06] dark:hover:bg-white/[0.07] hover:text-zinc-900 dark:hover:text-zinc-100 active:scale-95 transition-all"
+              className="relative w-7 h-7 rounded-full flex items-center justify-center text-zinc-500 dark:text-zinc-400 hover:bg-black/[0.06] dark:hover:bg-white/[0.07] hover:text-zinc-900 dark:hover:text-zinc-100 active:scale-95 transition-all"
             >
               <Settings className="w-4 h-4" />
+              {hasUpdate && (
+                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-blue-500 ring-2 ring-white dark:ring-[#161922]" />
+              )}
             </button>
 
             <div className="h-3.5 w-[1px] bg-black/[0.08] dark:bg-white/[0.1] mx-0.5" />
@@ -372,6 +399,72 @@ export const TopBar: React.FC<TopBarProps> = React.memo(
                   {opt.label}
                 </button>
               ))}
+            </div>
+
+            {/* Eagle-Style File Display Size Slider */}
+            <div
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/[0.045] dark:bg-white/[0.06]"
+              title="调节音频显示大小（双击或点击百分比重置 100%，也可按住 Ctrl + 滚轮缩放）"
+            >
+              <button
+                type="button"
+                onClick={() =>
+                  onItemScaleChange(
+                    Math.max(0.7, Number((itemScale - 0.1).toFixed(2)))
+                  )
+                }
+                disabled={itemScale <= 0.71}
+                className="p-0.5 rounded-full text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 disabled:opacity-35 active:scale-90 transition-all"
+                title="缩小显示 (Ctrl + -)"
+              >
+                <ZoomOut className="w-3 h-3" />
+              </button>
+
+              <input
+                type="range"
+                min={0.7}
+                max={1.6}
+                step={0.05}
+                value={itemScale}
+                onChange={(e) => onItemScaleChange(Number(e.target.value))}
+                onDoubleClick={() => onItemScaleChange(1)}
+                style={{
+                  background: `linear-gradient(to right, #3b82f6 0%, #3b82f6 ${Math.round(
+                    ((itemScale - 0.7) / 0.9) * 100
+                  )}%, rgba(148,163,184,0.28) ${Math.round(
+                    ((itemScale - 0.7) / 0.9) * 100
+                  )}%, rgba(148,163,184,0.28) 100%)`,
+                }}
+                className="sf-zoom-slider w-[74px]"
+                aria-label="调节文件显示大小"
+              />
+
+              <button
+                type="button"
+                onClick={() =>
+                  onItemScaleChange(
+                    Math.min(1.6, Number((itemScale + 0.1).toFixed(2)))
+                  )
+                }
+                disabled={itemScale >= 1.59}
+                className="p-0.5 rounded-full text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 disabled:opacity-35 active:scale-90 transition-all"
+                title="放大显示 (Ctrl + +)"
+              >
+                <ZoomIn className="w-3 h-3" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onItemScaleChange(1)}
+                className={`min-w-[34px] text-center text-[10.5px] font-mono tabular-nums rounded-full px-1 transition-colors ${
+                  Math.abs(itemScale - 1) > 0.02
+                    ? 'text-blue-600 dark:text-blue-400 font-semibold hover:bg-blue-500/10'
+                    : 'text-zinc-400 dark:text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'
+                }`}
+                title="点击重置为 100% 默认大小"
+              >
+                {Math.round(itemScale * 100)}%
+              </button>
             </div>
 
             {/* Grid/List View Capsule with Full Rounded Physical Sliding Pill */}

@@ -2,6 +2,7 @@ import type {
   AppSettings,
   FolderRecord,
   SoundFlowAPI,
+  TagGroupRecord,
   TagRecord,
   ThemeMode,
   TrackRecord,
@@ -18,6 +19,8 @@ const INITIAL_TAG_PACK: Array<[string, string, string]> = [
   ['卡通 / 弹跳', '#f59e0b', '短视频与综艺'],
   ['叮 / 闪光提示', '#10b981', '短视频与综艺'],
   ['鼓掌 / 欢呼', '#db2777', '短视频与综艺'],
+  ['倒计时 / 滴答', '#0284c7', '短视频与综艺'],
+  ['惊叹 / 悬念梗', '#9333ea', '短视频与综艺'],
   ['UI 提示音', '#059669', '界面与科技'],
   ['按键 / 打字', '#0891b2', '界面与科技'],
   ['科技 / 数据流', '#2563eb', '界面与科技'],
@@ -54,6 +57,7 @@ export function ensureBrowserPreviewFallback(): void {
     defaultExportFormat: 'wav',
     hoverPreview: true,
     fontScale: 1,
+    itemScale: 1,
     theme: urlTheme && validThemes.includes(urlTheme) ? urlTheme : 'glass-light',
   };
 
@@ -246,9 +250,19 @@ export function ensureBrowserPreviewFallback(): void {
       ]
     : [];
 
+  let tagGroups: TagGroupRecord[] = [
+    { name: '转场与节奏', color: '#0891b2', sortOrder: 10 },
+    { name: '短视频与综艺', color: '#f59e0b', sortOrder: 20 },
+    { name: '界面与科技', color: '#059669', sortOrder: 30 },
+    { name: '动作与拟音', color: '#e11d48', sortOrder: 40 },
+    { name: '环境与人声', color: '#7c3aed', sortOrder: 50 },
+    { name: '配乐 BGM', color: '#2563eb', sortOrder: 60 },
+  ];
+
   const fallback: SoundFlowAPI = {
     getLibrary: async () => ({
       folders: demoFolders,
+      tagGroups,
       tags,
       tracks: demoTracks,
       settings,
@@ -276,11 +290,37 @@ export function ensureBrowserPreviewFallback(): void {
       );
       return tags.find((t) => t.id === tagId) ?? null;
     },
+    moveTagToGroup: async (tagId, groupName) => {
+      tags = tags.map((t) => (t.id === tagId ? { ...t, groupName } : t));
+      return tags.find((t) => t.id === tagId) ?? null;
+    },
     deleteTag: async (tagId) => {
       tags = tags.filter((t) => t.id !== tagId);
       return true;
     },
+    createTagGroup: async (name, color = '#3b82f6') => {
+      const g: TagGroupRecord = { name, color, sortOrder: tagGroups.length * 10 + 10 };
+      tagGroups = [...tagGroups, g];
+      return g;
+    },
+    renameTagGroup: async (oldName, newName, newColor) => {
+      tagGroups = tagGroups.map((g) =>
+        g.name === oldName
+          ? { ...g, name: newName || g.name, color: newColor || g.color }
+          : g
+      );
+      if (newName && newName !== oldName) {
+        tags = tags.map((t) => (t.groupName === oldName ? { ...t, groupName: newName } : t));
+      }
+      return { tagGroups, tags };
+    },
+    deleteTagGroup: async (groupName) => {
+      tagGroups = tagGroups.filter((g) => g.name !== groupName);
+      tags = tags.filter((t) => t.groupName !== groupName);
+      return true;
+    },
     toggleTrackTag: async () => null,
+    assignTagToTracks: async () => [],
     toggleFavorite: async () => null,
     setTrackRating: async () => null,
     updateTrackNotes: async () => null,
@@ -307,6 +347,26 @@ export function ensureBrowserPreviewFallback(): void {
     getMediaUrl: (p) => p,
     getPathForFile: (f) => f.name,
     onPeaksUpdated: () => () => {},
+    getAppVersion: async () => '1.2.0',
+    checkForUpdates: async () => ({
+      currentVersion: '1.2.0',
+      latestVersion: '1.2.0',
+      hasUpdate: false,
+      releaseName: 'SoundFlow v1.2.0',
+      releaseNotes: '',
+      publishedAt: '',
+      releaseUrl: 'https://github.com/klf201789-blip/SoundFlow/releases',
+      downloadUrl: null,
+      assetName: null,
+      assetSize: null,
+    }),
+    downloadUpdate: async () => ({ ok: false, error: '仅桌面客户端支持下载更新' }),
+    installUpdate: async () => false,
+    openExternalUrl: async (url) => {
+      window.open(url, '_blank');
+      return true;
+    },
+    onUpdateDownloadProgress: () => () => {},
   };
 
   window.soundflow = fallback;

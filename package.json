@@ -1,6 +1,6 @@
 {
   "name": "soundflow",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Local desktop music & SFX organizer with waveform preview, clip trimming, and native drag-and-drop to video editors.",
   "author": "SoundFlow Studio",
   "main": "dist-electron/main.cjs",
@@ -15,6 +15,7 @@
     "package:mac:x64": "npm run build && electron-builder --mac dmg --x64 --config electron-builder.json"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "lucide-react": "^0.468.0",
     "music-metadata": "^10.6.3",
     "pinyin-pro": "^3.29.5",

@@ -6,13 +6,16 @@ import { TrackList } from './components/TrackList';
 import { InspectorPanel } from './components/InspectorPanel';
 import { WaveformDock, type WaveformDockHandle } from './components/WaveformDock';
 import { SettingsModal } from './components/SettingsModal';
+import { UpdateModal } from './components/UpdateModal';
 import { ToastStack, type ToastItem } from './components/ToastStack';
 import type {
   AppSettings,
   FolderRecord,
+  TagGroupRecord,
   TagRecord,
   ThemeMode,
   TrackRecord,
+  UpdateInfo,
 } from './types/soundflow';
 import { audioVisualStore } from './utils/audioBus';
 import { getDotColor } from './utils/format';
@@ -32,6 +35,7 @@ interface WorkspaceTab {
 
 export default function App() {
   const [folders, setFolders] = useState<FolderRecord[]>([]);
+  const [tagGroups, setTagGroups] = useState<TagGroupRecord[]>([]);
   const [tags, setTags] = useState<TagRecord[]>([]);
   const [tracks, setTracks] = useState<TrackRecord[]>([]);
   const [settings, setSettings] = useState<AppSettings>({
@@ -40,6 +44,7 @@ export default function App() {
     defaultExportFormat: 'wav',
     hoverPreview: true,
     fontScale: 1,
+    itemScale: 1,
     theme: 'glass-light',
   });
   const [ffmpegAvailable, setFfmpegAvailable] = useState(true);
@@ -54,8 +59,15 @@ export default function App() {
   const [sortBy, setSortBy] = useState<SortKey>('name');
   const [showInspector, setShowInspector] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
+  const [appVersion, setAppVersion] = useState('1.2.0');
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [showUpdateModal, setShowUpdateModal] = useState(false);
 
   const [selectedTrackId, setSelectedTrackId] = useState<number | null>(null);
+  const [selectedTrackIds, setSelectedTrackIds] = useState<Set<number>>(() => new Set());
+  const [isDraggingTracks, setIsDraggingTracks] = useState(false);
+  const draggingTrackIdsRef = useRef<number[] | null>(null);
   const [autoPlaySignal, setAutoPlaySignal] = useState(0);
   const [initialSeekRatio, setInitialSeekRatio] = useState<number | undefined>(undefined);
   const [dockPlaying, setDockPlaying] = useState(false);
@@ -115,6 +127,7 @@ export default function App() {
     const snapshot = await window.soundflow.getLibrary();
     audioVisualStore.setInitialPeaks(snapshot.tracks);
     setFolders(snapshot.folders);
+    setTagGroups(snapshot.tagGroups || []);
     setTags(snapshot.tags);
     setTracks(snapshot.tracks);
     setSettings(snapshot.settings);
@@ -122,6 +135,21 @@ export default function App() {
     applyFontScaleDom(snapshot.settings.fontScale || 1);
     applyThemeDom(snapshot.settings.theme || 'glass-light');
   }, [applyFontScaleDom, applyThemeDom]);
+
+  useEffect(() => {
+    const clearDragIfReleased = (e: MouseEvent) => {
+      if (draggingTrackIdsRef.current !== null && e.buttons === 0) {
+        draggingTrackIdsRef.current = null;
+        setIsDraggingTracks(false);
+      }
+    };
+    window.addEventListener('mousemove', clearDragIfReleased);
+    window.addEventListener('mouseup', clearDragIfReleased);
+    return () => {
+      window.removeEventListener('mousemove', clearDragIfReleased);
+      window.removeEventListener('mouseup', clearDragIfReleased);
+    };
+  }, []);
 
   useEffect(() => {
     reloadLibrary();
@@ -286,8 +314,15 @@ export default function App() {
 
   const filteredTracks = useMemo(() => {
     const list = tracks.filter((t) => {
+      if (activeFilter.type === 'uncategorized' && t.tags.length > 0) return false;
       if (activeFilter.type === 'favorites' && !t.favorite) return false;
       if (activeFilter.type === 'clips' && !t.isClip) return false;
+      if (
+        activeFilter.type === 'group' &&
+        !t.tags.some((tg) => (tg.groupName || '自定义标签') === activeFilter.groupName)
+      ) {
+        return false;
+      }
       if (activeFilter.type === 'tag' && !t.tags.some((tg) => tg.id === activeFilter.tagId)) {
         return false;
       }
@@ -332,19 +367,74 @@ export default function App() {
   );
 
   const handleSelectTrack = useCallback(
-    (track: TrackRecord, autoPlay = false, seekRatio?: number) => {
+    (track: TrackRecord, autoPlay = false, seekRatio?: number, e?: React.MouseEvent) => {
       stopHoverAudio();
+
+      // Eagle Ctrl/Cmd + Click multi-selection
+      if (e && (e.ctrlKey || e.metaKey) && seekRatio === undefined) {
+        setSelectedTrackIds((prev) => {
+          const next = new Set(prev);
+          if (prev.size === 0 && selectedTrackIdRef.current !== null) {
+            next.add(selectedTrackIdRef.current);
+          }
+          if (next.has(track.id)) {
+            next.delete(track.id);
+          } else {
+            next.add(track.id);
+          }
+          return next;
+        });
+        setSelectedTrackId(track.id);
+        return;
+      }
+
+      // Eagle Shift + Click range multi-selection
+      if (e && e.shiftKey && selectedTrackIdRef.current !== null && seekRatio === undefined) {
+        const anchorIdx = filteredTracks.findIndex((t) => t.id === selectedTrackIdRef.current);
+        const targetIdx = filteredTracks.findIndex((t) => t.id === track.id);
+        if (anchorIdx !== -1 && targetIdx !== -1) {
+          const lo = Math.min(anchorIdx, targetIdx);
+          const hi = Math.max(anchorIdx, targetIdx);
+          const rangeIds = new Set<number>();
+          for (let i = lo; i <= hi; i++) {
+            rangeIds.add(filteredTracks[i].id);
+          }
+          setSelectedTrackIds(rangeIds);
+          return;
+        }
+      }
+
       if (selectedTrackIdRef.current === track.id && seekRatio !== undefined) {
         waveformRef.current?.seekAndPlay(seekRatio);
         return;
       }
       setSelectedTrackId(track.id);
+      setSelectedTrackIds(new Set([track.id]));
       setInitialSeekRatio(seekRatio);
       if (autoPlay || seekRatio !== undefined) {
         setAutoPlaySignal((n) => n + 1);
       }
     },
-    [stopHoverAudio]
+    [stopHoverAudio, filteredTracks]
+  );
+
+  const handleClearMultiSelect = useCallback(() => {
+    setSelectedTrackIds(
+      selectedTrackIdRef.current !== null ? new Set([selectedTrackIdRef.current]) : new Set()
+    );
+  }, []);
+
+  const handleTrackDragStart = useCallback(
+    (track: TrackRecord) => {
+      const batch =
+        selectedTrackIds.has(track.id) && selectedTrackIds.size > 1
+          ? Array.from(selectedTrackIds)
+          : [track.id];
+      draggingTrackIdsRef.current = batch;
+      setIsDraggingTracks(true);
+      window.soundflow.startFileDrag(track.filePath);
+    },
+    [selectedTrackIds]
   );
 
   const handleAddFolder = useCallback(async () => {
@@ -371,6 +461,14 @@ export default function App() {
   const handleWindowDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     setIsDraggingFolderOver(false);
+    if (draggingTrackIdsRef.current !== null) {
+      draggingTrackIdsRef.current = null;
+      setIsDraggingTracks(false);
+      return;
+    }
+    if (e.dataTransfer.types.includes('application/x-soundflow-tag')) {
+      return;
+    }
     const files = Array.from(e.dataTransfer.files);
     if (files.length === 0) return;
 
@@ -425,6 +523,169 @@ export default function App() {
     [activeFilter, handleSelectFilter, reloadLibrary, notify]
   );
 
+  const handleCreateTagGroup = useCallback(
+    async (name: string, color = '#3b82f6') => {
+      const created = await window.soundflow.createTagGroup(name, color);
+      setTagGroups((prev) => {
+        if (prev.some((g) => g.name === created.name)) return prev;
+        return [...prev, created];
+      });
+      notify(`已创建分组「${created.name}」`, 'success');
+    },
+    [notify]
+  );
+
+  const handleRenameTagGroup = useCallback(
+    async (oldName: string, newName: string, newColor?: string) => {
+      const res = await window.soundflow.renameTagGroup(oldName, newName, newColor);
+      setTagGroups(res.tagGroups);
+      setTags(res.tags);
+      if (newName && newName !== oldName) {
+        setTracks((prev) =>
+          prev.map((tr) =>
+            tr.tags.some((tg) => tg.groupName === oldName)
+              ? {
+                  ...tr,
+                  tags: tr.tags.map((tg) =>
+                    tg.groupName === oldName ? { ...tg, groupName: newName } : tg
+                  ),
+                }
+              : tr
+          )
+        );
+        if (activeFilter.type === 'group' && activeFilter.groupName === oldName) {
+          updateActiveTab({
+            filter: { type: 'group', groupName: newName, label: newName },
+          });
+        }
+        notify(`分组已重命名为「${newName}」`, 'success');
+      }
+    },
+    [activeFilter, updateActiveTab, notify]
+  );
+
+  const handleDeleteTagGroup = useCallback(
+    async (groupName: string) => {
+      const removedTagIds = new Set(
+        tags.filter((t) => (t.groupName || '自定义标签') === groupName).map((t) => t.id)
+      );
+      await window.soundflow.deleteTagGroup(groupName);
+      setTagGroups((prev) => prev.filter((g) => g.name !== groupName));
+      setTags((prev) => prev.filter((t) => !removedTagIds.has(t.id)));
+      setTracks((prev) =>
+        prev.map((tr) =>
+          tr.tags.some((tg) => removedTagIds.has(tg.id))
+            ? { ...tr, tags: tr.tags.filter((tg) => !removedTagIds.has(tg.id)) }
+            : tr
+        )
+      );
+      if (
+        (activeFilter.type === 'group' && activeFilter.groupName === groupName) ||
+        (activeFilter.type === 'tag' && removedTagIds.has(activeFilter.tagId))
+      ) {
+        handleSelectFilter({ type: 'all', label: '全部音频' });
+      }
+      notify(`已删除分组「${groupName}」`, 'info');
+    },
+    [tags, activeFilter, handleSelectFilter, notify]
+  );
+
+  const handleMoveTagToGroup = useCallback(
+    async (tagId: number, groupName: string) => {
+      const updated = await window.soundflow.moveTagToGroup(tagId, groupName);
+      if (!updated) return;
+      setTags((prev) => prev.map((t) => (t.id === tagId ? updated : t)));
+      setTracks((prev) =>
+        prev.map((tr) =>
+          tr.tags.some((tg) => tg.id === tagId)
+            ? {
+                ...tr,
+                tags: tr.tags.map((tg) => (tg.id === tagId ? updated : tg)),
+              }
+            : tr
+        )
+      );
+      notify(`已将「${updated.name}」移至「${groupName}」`, 'success');
+    },
+    [notify]
+  );
+
+  const resolveDraggedTrackIds = useCallback(
+    (droppedFilePaths: string[]): number[] => {
+      if (draggingTrackIdsRef.current && draggingTrackIdsRef.current.length > 0) {
+        return [...draggingTrackIdsRef.current];
+      }
+      if (droppedFilePaths.length > 0) {
+        const pathSet = new Set(droppedFilePaths);
+        return tracks.filter((t) => pathSet.has(t.filePath)).map((t) => t.id);
+      }
+      return [];
+    },
+    [tracks]
+  );
+
+  const handleDropTracksToTag = useCallback(
+    async (tagId: number, droppedFilePaths: string[]) => {
+      const ids = resolveDraggedTrackIds(droppedFilePaths);
+      draggingTrackIdsRef.current = null;
+      setIsDraggingTracks(false);
+      if (ids.length === 0) return;
+
+      const updatedTracks = await window.soundflow.assignTagToTracks(ids, tagId);
+      if (updatedTracks.length === 0) return;
+      const updatedMap = new Map(updatedTracks.map((t) => [t.id, t]));
+
+      let newlyAddedCount = 0;
+      setTracks((prev) =>
+        prev.map((tr) => {
+          const nextTr = updatedMap.get(tr.id);
+          if (!nextTr) return tr;
+          if (!tr.tags.some((tg) => tg.id === tagId)) {
+            newlyAddedCount++;
+          }
+          return nextTr;
+        })
+      );
+      if (newlyAddedCount > 0) {
+        setTags((prev) =>
+          prev.map((tg) =>
+            tg.id === tagId ? { ...tg, trackCount: tg.trackCount + newlyAddedCount } : tg
+          )
+        );
+      }
+      const targetTag = tags.find((t) => t.id === tagId);
+      notify(
+        `已将 ${updatedTracks.length} 条音频归入「${targetTag?.name || '分类'}」`,
+        'success'
+      );
+    },
+    [resolveDraggedTrackIds, tags, notify]
+  );
+
+  const handleDropTracksToGroup = useCallback(
+    async (groupName: string, droppedFilePaths: string[]) => {
+      const ids = resolveDraggedTrackIds(droppedFilePaths);
+      draggingTrackIdsRef.current = null;
+      setIsDraggingTracks(false);
+      if (ids.length === 0) return;
+
+      let targetTag = tags.find((t) => (t.groupName || '自定义标签') === groupName);
+      if (!targetTag) {
+        const grpColor =
+          tagGroups.find((g) => g.name === groupName)?.color || getDotColor(groupName);
+        targetTag = await window.soundflow.createTag(
+          groupName,
+          grpColor,
+          'category',
+          groupName
+        );
+        setTags((prev) => [...prev, targetTag!]);
+      }
+      await handleDropTracksToTag(targetTag.id, droppedFilePaths);
+    },
+    [resolveDraggedTrackIds, tags, tagGroups, handleDropTracksToTag]
+  );
+
   const handleCreateTag = useCallback(
     async (
       name: string,
@@ -436,6 +697,10 @@ export default function App() {
       setTags((prev) => {
         if (prev.some((t) => t.id === created.id)) return prev;
         return [...prev, created];
+      });
+      setTagGroups((prev) => {
+        if (prev.some((g) => g.name === groupName)) return prev;
+        return [...prev, { name: groupName, color, sortOrder: prev.length * 10 + 10 }];
       });
       notify(`已创建分类「${name}」`, 'success');
     },
@@ -568,6 +833,18 @@ export default function App() {
     setSelectedTrackId(clipTrack.id);
   }, []);
 
+  const itemScaleSaveTimerRef = useRef<number | null>(null);
+  const handleChangeItemScale = useCallback((nextRaw: number) => {
+    const clamped = Math.max(0.7, Math.min(1.6, Number(nextRaw.toFixed(2))));
+    setSettings((prev) => (prev.itemScale === clamped ? prev : { ...prev, itemScale: clamped }));
+    if (itemScaleSaveTimerRef.current) {
+      window.clearTimeout(itemScaleSaveTimerRef.current);
+    }
+    itemScaleSaveTimerRef.current = window.setTimeout(() => {
+      window.soundflow.updateSettings({ itemScale: clamped });
+    }, 260);
+  }, []);
+
   const handleToggleHoverPreview = useCallback(async () => {
     const next = !settings.hoverPreview;
     if (!next) stopHoverAudio();
@@ -592,6 +869,49 @@ export default function App() {
   const handleToggleInspector = useCallback(() => setShowInspector((v) => !v), []);
   const handleOpenSettings = useCallback(() => setShowSettings(true), []);
 
+  const handleCheckForUpdates = useCallback(
+    async (silent = false) => {
+      setCheckingUpdate(true);
+      try {
+        const info = await window.soundflow.checkForUpdates();
+        setUpdateInfo(info);
+        if (info.currentVersion) setAppVersion(info.currentVersion);
+        if (info.hasUpdate) {
+          const seenKey = `sf_seen_update_${info.latestVersion}`;
+          const alreadyPrompted = silent && localStorage.getItem(seenKey) === '1';
+          if (!alreadyPrompted) {
+            setShowUpdateModal(true);
+            try {
+              localStorage.setItem(seenKey, '1');
+            } catch {
+              // ignore storage errors
+            }
+          }
+        } else if (!silent) {
+          if (info.error) {
+            notify(`检查更新失败：${info.error}`, 'error');
+          } else {
+            notify(`当前 v${info.currentVersion} 已是最新版本`, 'success');
+          }
+        }
+      } finally {
+        setCheckingUpdate(false);
+      }
+    },
+    [notify]
+  );
+
+  // Silent non-blocking update check 3.5s after launch
+  useEffect(() => {
+    window.soundflow.getAppVersion().then((v) => {
+      if (v) setAppVersion(v);
+    });
+    const timer = window.setTimeout(() => {
+      handleCheckForUpdates(true);
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }, [handleCheckForUpdates]);
+
   const handleSaveSettings = async (partial: Partial<AppSettings>) => {
     const updated = await window.soundflow.updateSettings(partial);
     const ok = await window.soundflow.checkFfmpeg(updated.ffmpegPath);
@@ -611,6 +931,22 @@ export default function App() {
           target.tagName === 'SELECT' ||
           target.isContentEditable)
       ) {
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && (e.key === '=' || e.key === '+')) {
+        e.preventDefault();
+        handleChangeItemScale((settings.itemScale || 1) + 0.1);
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === '-') {
+        e.preventDefault();
+        handleChangeItemScale((settings.itemScale || 1) - 0.1);
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === '0') {
+        e.preventDefault();
+        handleChangeItemScale(1);
         return;
       }
 
@@ -660,6 +996,8 @@ export default function App() {
     handleCopyFile,
     handleSelectTrack,
     handleToggleFavorite,
+    handleChangeItemScale,
+    settings.itemScale,
     stopHoverAudio,
   ]);
 
@@ -678,6 +1016,12 @@ export default function App() {
     <div
       className="sf-shell h-screen w-screen flex flex-col p-2.5 gap-2.5 bg-[#f2f4f8] dark:bg-[#0e1015] text-studio-ink dark:text-zinc-100 overflow-hidden relative transition-colors"
       onDragOver={(e) => {
+        if (
+          draggingTrackIdsRef.current !== null ||
+          e.dataTransfer.types.includes('application/x-soundflow-tag')
+        ) {
+          return;
+        }
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault();
           setIsDraggingFolderOver(true);
@@ -712,6 +1056,7 @@ export default function App() {
       <div className="relative z-10 flex-1 flex gap-2.5 min-h-0">
         <Sidebar
           folders={folders}
+          tagGroups={tagGroups}
           tags={tags}
           tracks={tracks}
           activeFilter={activeFilter}
@@ -720,12 +1065,19 @@ export default function App() {
           favoriteCount={favoriteCount}
           clipCount={clipCount}
           scanningFolderId={scanningFolderId}
+          isDraggingTracks={isDraggingTracks}
           onAddFolder={handleAddFolder}
           onRescanFolder={handleRescanFolder}
           onRemoveFolder={handleRemoveFolder}
+          onCreateTagGroup={handleCreateTagGroup}
+          onRenameTagGroup={handleRenameTagGroup}
+          onDeleteTagGroup={handleDeleteTagGroup}
           onCreateTag={handleCreateTag}
           onRenameTag={handleRenameTag}
+          onMoveTagToGroup={handleMoveTagToGroup}
           onDeleteTag={handleDeleteTag}
+          onDropTracksToTag={handleDropTracksToTag}
+          onDropTracksToGroup={handleDropTracksToGroup}
         />
 
         <main className="sf-main flex-1 flex flex-col gap-2.5 min-w-0 min-h-0 bg-transparent">
@@ -743,6 +1095,8 @@ export default function App() {
             onFormatChange={setFormatFilter}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
+            itemScale={settings.itemScale || 1}
+            onItemScaleChange={handleChangeItemScale}
             hoverPreviewEnabled={settings.hoverPreview}
             onToggleHoverPreview={handleToggleHoverPreview}
             sortBy={sortBy}
@@ -753,6 +1107,9 @@ export default function App() {
             onToggleInspector={handleToggleInspector}
             onAddFolder={handleAddFolder}
             onOpenSettings={handleOpenSettings}
+            hasUpdate={Boolean(updateInfo?.hasUpdate)}
+            latestVersion={updateInfo?.latestVersion}
+            onOpenUpdate={() => setShowUpdateModal(true)}
             isScanning={scanningFolderId !== null}
           />
 
@@ -760,12 +1117,19 @@ export default function App() {
             <TrackList
               tracks={filteredTracks}
               allTags={tags}
+              activeFilter={activeFilter}
+              onSelectFilter={handleSelectFilter}
               searchQuery={searchQuery}
               fontScale={settings.fontScale || 1}
+              itemScale={settings.itemScale || 1}
+              onItemScaleChange={handleChangeItemScale}
               viewTitle={activeFilter.label}
               folderCount={folders.length}
               viewMode={viewMode}
               selectedTrackId={selectedTrackId}
+              selectedTrackIds={selectedTrackIds}
+              onClearMultiSelect={handleClearMultiSelect}
+              onTrackDragStart={handleTrackDragStart}
               playingTrackId={playingTrackId}
               hoverPreviewEnabled={settings.hoverPreview}
               onSelectTrack={handleSelectTrack}
@@ -823,10 +1187,22 @@ export default function App() {
         <SettingsModal
           settings={settings}
           ffmpegAvailable={ffmpegAvailable}
+          appVersion={appVersion}
+          updateInfo={updateInfo}
+          checkingUpdate={checkingUpdate}
+          onCheckForUpdates={() => handleCheckForUpdates(false)}
+          onOpenUpdateModal={() => setShowUpdateModal(true)}
           onChangeTheme={handleChangeTheme}
           onPreviewFontScale={applyFontScaleDom}
           onClose={() => setShowSettings(false)}
           onSave={handleSaveSettings}
+        />
+      )}
+
+      {showUpdateModal && updateInfo?.hasUpdate && (
+        <UpdateModal
+          updateInfo={updateInfo}
+          onClose={() => setShowUpdateModal(false)}
         />
       )}
 

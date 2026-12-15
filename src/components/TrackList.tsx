@@ -3,6 +3,8 @@ import ReactDOM from 'react-dom';
 import {
   AudioWaveform,
   Check,
+  ChevronRight,
+  Folder,
   FolderOpen,
   FolderPlus,
   Heart,
@@ -15,27 +17,40 @@ import {
   Star,
   Tag as TagIcon,
   Trash2,
+  X,
 } from 'lucide-react';
 import type { TagRecord, TrackRecord } from '../types/soundflow';
 import { audioVisualStore } from '../utils/audioBus';
 import { formatCompactSeconds, formatSampleRate, formatTrackSpecs } from '../utils/format';
 import { queryMatchesTrackNotes } from '../utils/search';
 import { MiniWaveform } from './MiniWaveform';
-import { TAG_GROUP_ORDER } from './Sidebar';
+import { TAG_GROUP_ORDER, type NavFilter } from './Sidebar';
 import type { ViewMode } from './TopBar';
 
 interface TrackListProps {
   tracks: TrackRecord[];
   allTags: TagRecord[];
+  activeFilter: NavFilter;
+  onSelectFilter: (filter: NavFilter, openInNewTab?: boolean) => void;
   searchQuery: string;
   fontScale?: number;
+  itemScale?: number;
+  onItemScaleChange?: (scale: number) => void;
   viewTitle: string;
   folderCount: number;
   viewMode: ViewMode;
   selectedTrackId: number | null;
+  selectedTrackIds: Set<number>;
+  onClearMultiSelect: () => void;
+  onTrackDragStart: (track: TrackRecord) => void;
   playingTrackId: number | null;
   hoverPreviewEnabled: boolean;
-  onSelectTrack: (track: TrackRecord, autoPlay?: boolean, seekRatio?: number) => void;
+  onSelectTrack: (
+    track: TrackRecord,
+    autoPlay?: boolean,
+    seekRatio?: number,
+    e?: React.MouseEvent
+  ) => void;
   onHoverStart: (track: TrackRecord) => void;
   onHoverEnd: () => void;
   onToggleFavorite: (trackId: number) => void;
@@ -117,12 +132,19 @@ interface TrackCardProps {
   track: TrackRecord;
   indexLabel: string;
   rowHeight: number;
+  itemScale: number;
   staggerMs: number | null;
   isSelected: boolean;
   isPlayingThis: boolean;
   isTagPopoverOpen: boolean;
   noteMatched: boolean;
-  onSelectTrack: (track: TrackRecord, autoPlay?: boolean, seekRatio?: number) => void;
+  onSelectTrack: (
+    track: TrackRecord,
+    autoPlay?: boolean,
+    seekRatio?: number,
+    e?: React.MouseEvent
+  ) => void;
+  onTrackDragStart: (track: TrackRecord) => void;
   onMouseEnterItem: (track: TrackRecord) => void;
   onMouseLeaveItem: () => void;
   onToggleFavorite: (trackId: number) => void;
@@ -136,12 +158,14 @@ const TrackCard = React.memo<TrackCardProps>(
     track,
     indexLabel,
     rowHeight,
+    itemScale,
     staggerMs,
     isSelected,
     isPlayingThis,
     isTagPopoverOpen,
     noteMatched,
     onSelectTrack,
+    onTrackDragStart,
     onMouseEnterItem,
     onMouseLeaveItem,
     onToggleFavorite,
@@ -162,25 +186,35 @@ const TrackCard = React.memo<TrackCardProps>(
     );
 
     const hasTags = track.tags.length > 0;
+    const waveHeight = Math.round(Math.max(30, Math.min(88, 48 * itemScale)));
+    const titleFontPx = Number((11 + 2 * itemScale + Math.max(0, itemScale - 1) * 2).toFixed(1));
+    const specFontPx = Number((9.5 + 1.5 * itemScale).toFixed(1));
+    const tagFontPx = Number((9.2 + 1.3 * itemScale).toFixed(1));
+    const padX = Math.round(9 + 7 * itemScale);
+    const padY = Math.round(7 + 5 * itemScale);
+    const gapPx = Math.max(10, Math.round(12 * itemScale));
+    const maxVisibleTags =
+      itemScale >= 1.25 ? (track.notes ? 2 : 3) : itemScale < 0.82 ? 1 : track.notes ? 1 : 2;
 
     return (
       <div
         draggable
         onDragStart={(e) => {
           e.preventDefault();
-          window.soundflow.startFileDrag(track.filePath);
+          onTrackDragStart(track);
         }}
-        onClick={() => onSelectTrack(track, false)}
+        onClick={(e) => onSelectTrack(track, false, undefined, e)}
         onDoubleClick={() => onSelectTrack(track, true)}
         onMouseEnter={() => onMouseEnterItem(track)}
         onMouseLeave={onMouseLeaveItem}
         style={
           {
-            height: `${rowHeight - 14}px`,
+            height: `${rowHeight - gapPx}px`,
+            padding: `${padY}px ${padX}px`,
             '--stagger-d': staggerMs !== null ? `${staggerMs}ms` : '0ms',
           } as React.CSSProperties
         }
-        className={`sf-card sf-card-motion group relative rounded-[22px] px-4 py-3 border cursor-pointer flex flex-col justify-between ${
+        className={`sf-card sf-card-motion group relative rounded-[22px] border cursor-pointer flex flex-col justify-between ${
           staggerMs !== null ? 'sf-stagger-in' : ''
         } ${isSelected ? 'is-selected' : ''} ${isPlayingThis ? 'is-auditioning' : ''} ${
           isSelected
@@ -240,7 +274,7 @@ const TrackCard = React.memo<TrackCardProps>(
             trackId={track.id}
             initialPeaks={track.peaks}
             isSelected={isSelected || isPlayingThis}
-            height={48}
+            height={waveHeight}
             onSeekClick={handleSeek}
           />
         </div>
@@ -248,7 +282,8 @@ const TrackCard = React.memo<TrackCardProps>(
         {/* Zone 3: Title & Specs */}
         <div className="min-w-0 space-y-0.5">
           <div
-            className={`text-[13px] font-semibold tracking-[-0.01em] truncate leading-snug ${
+            style={{ fontSize: `${titleFontPx}px` }}
+            className={`font-semibold tracking-[-0.01em] truncate leading-snug ${
               isSelected
                 ? 'text-blue-950 dark:text-blue-100'
                 : 'text-zinc-800 dark:text-zinc-100'
@@ -258,7 +293,10 @@ const TrackCard = React.memo<TrackCardProps>(
             {track.title}
           </div>
 
-          <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400 dark:text-zinc-500 tabular-nums">
+          <div
+            style={{ fontSize: `${specFontPx}px` }}
+            className="flex items-center justify-between gap-2 text-zinc-400 dark:text-zinc-500 tabular-nums"
+          >
             <span className="truncate">{formatTrackSpecs(track)}</span>
           </div>
         </div>
@@ -268,7 +306,8 @@ const TrackCard = React.memo<TrackCardProps>(
           <div className="flex items-center gap-1 min-w-0 overflow-hidden">
             {track.notes && (
               <span
-                className={`inline-flex items-center gap-1 truncate px-1.5 py-0.5 rounded-md text-[10.5px] max-w-[120px] ${
+                style={{ fontSize: `${tagFontPx}px` }}
+                className={`inline-flex items-center gap-1 truncate px-1.5 py-0.5 rounded-md max-w-[130px] ${
                   noteMatched
                     ? 'bg-blue-100 dark:bg-blue-500/25 text-blue-700 dark:text-blue-300 font-semibold ring-1 ring-blue-300 dark:ring-blue-500/40'
                     : 'bg-zinc-100/90 dark:bg-white/[0.06] text-zinc-500 dark:text-zinc-400'
@@ -280,15 +319,16 @@ const TrackCard = React.memo<TrackCardProps>(
               </span>
             )}
 
-            {track.tags.slice(0, track.notes ? 1 : 2).map((tag) => (
+            {track.tags.slice(0, maxVisibleTags).map((tag) => (
               <span
                 key={tag.id}
                 onClick={(e) => {
                   e.stopPropagation();
                   onOpenTagPopover(track.id, e.currentTarget);
                 }}
-                className="px-2 py-0.5 rounded-full text-[10.5px] font-medium truncate max-w-[84px] hover:brightness-95 active:scale-95 transition-transform"
+                className="px-2 py-0.5 rounded-full font-medium truncate max-w-[96px] hover:brightness-95 active:scale-95 transition-transform"
                 style={{
+                  fontSize: `${tagFontPx}px`,
                   backgroundColor: `${tag.color}18`,
                   color: tag.color,
                 }}
@@ -298,9 +338,9 @@ const TrackCard = React.memo<TrackCardProps>(
               </span>
             ))}
 
-            {track.tags.length > (track.notes ? 1 : 2) && (
+            {track.tags.length > maxVisibleTags && (
               <span className="text-[10px] text-zinc-400 font-medium shrink-0">
-                +{track.tags.length - (track.notes ? 1 : 2)}
+                +{track.tags.length - maxVisibleTags}
               </span>
             )}
 
@@ -358,12 +398,19 @@ TrackCard.displayName = 'TrackCard';
 interface TrackRowProps {
   track: TrackRecord;
   rowHeight: number;
+  itemScale: number;
   staggerMs: number | null;
   isSelected: boolean;
   isPlayingThis: boolean;
   isTagPopoverOpen: boolean;
   noteMatched: boolean;
-  onSelectTrack: (track: TrackRecord, autoPlay?: boolean, seekRatio?: number) => void;
+  onSelectTrack: (
+    track: TrackRecord,
+    autoPlay?: boolean,
+    seekRatio?: number,
+    e?: React.MouseEvent
+  ) => void;
+  onTrackDragStart: (track: TrackRecord) => void;
   onMouseEnterItem: (track: TrackRecord) => void;
   onMouseLeaveItem: () => void;
   onToggleFavorite: (trackId: number) => void;
@@ -375,12 +422,14 @@ const TrackRow = React.memo<TrackRowProps>(
   ({
     track,
     rowHeight,
+    itemScale,
     staggerMs,
     isSelected,
     isPlayingThis,
     isTagPopoverOpen,
     noteMatched,
     onSelectTrack,
+    onTrackDragStart,
     onMouseEnterItem,
     onMouseLeaveItem,
     onToggleFavorite,
@@ -394,26 +443,38 @@ const TrackRow = React.memo<TrackRowProps>(
       [onSelectTrack, track]
     );
 
+    const playBtnPx = Math.round(20 + 8 * itemScale + Math.max(0, itemScale - 1) * 8);
+    const playIconPx = Math.round(9 + 3 * itemScale + Math.max(0, itemScale - 1) * 3);
+    const titleFontPx = Number((10.5 + 2.5 * itemScale + Math.max(0, itemScale - 1) * 2).toFixed(1));
+    const subFontPx = Number((9.2 + 1.8 * itemScale).toFixed(1));
+    const waveHeight = Math.round(Math.max(20, Math.min(58, 32 * itemScale * (itemScale > 1 ? 1.08 : 0.96))));
+    const tagFontPx = Number((9 + 1.5 * itemScale).toFixed(1));
+    const durFontPx = Number((10 + 2 * itemScale).toFixed(1));
+    const maxTags = itemScale >= 1.3 ? 2 : 2;
+    const playColPx = playBtnPx + 4;
+    const durColPx = Math.round(52 + 10 * itemScale);
+
     return (
       <div
         draggable
         onDragStart={(e) => {
           e.preventDefault();
-          window.soundflow.startFileDrag(track.filePath);
+          onTrackDragStart(track);
         }}
-        onClick={() => onSelectTrack(track, false)}
+        onClick={(e) => onSelectTrack(track, false, undefined, e)}
         onDoubleClick={() => onSelectTrack(track, true)}
         onMouseEnter={() => onMouseEnterItem(track)}
         onMouseLeave={onMouseLeaveItem}
         style={
           {
             height: `${rowHeight - 2}px`,
+            gridTemplateColumns: `${playColPx}px minmax(110px,1.3fr) minmax(110px,1.55fr) auto ${durColPx}px auto`,
             '--stagger-d': staggerMs !== null ? `${staggerMs}ms` : '0ms',
           } as React.CSSProperties
         }
-        className={`group px-3.5 rounded-2xl grid grid-cols-[32px_minmax(170px,1.3fr)_minmax(160px,1.7fr)_auto_84px_108px] items-center gap-3.5 cursor-pointer transition-colors duration-150 ${
+        className={`sf-list-row group px-3 rounded-2xl grid items-center gap-2.5 cursor-pointer ${
           staggerMs !== null ? 'sf-stagger-in' : ''
-        } ${
+        } ${isSelected ? 'is-selected' : ''} ${isPlayingThis ? 'is-auditioning' : ''} ${
           isSelected
             ? 'bg-[#eef4ff] dark:bg-blue-500/15'
             : isPlayingThis
@@ -427,16 +488,23 @@ const TrackRow = React.memo<TrackRowProps>(
             e.stopPropagation();
             onSelectTrack(track, true);
           }}
-          className={`w-7 h-7 rounded-full flex items-center justify-center active:scale-90 transition-all ${
+          style={{ width: `${playBtnPx}px`, height: `${playBtnPx}px` }}
+          className={`rounded-full flex items-center justify-center active:scale-90 transition-all ${
             isPlayingThis
               ? 'bg-blue-600 text-white shadow-xs'
               : 'bg-zinc-100 dark:bg-white/[0.06] text-zinc-500 dark:text-zinc-300 group-hover:bg-white dark:group-hover:bg-white/[0.12] group-hover:text-blue-600 dark:group-hover:text-blue-400'
           }`}
         >
           {isPlayingThis ? (
-            <Pause className="w-3 h-3 fill-current" />
+            <Pause
+              style={{ width: `${playIconPx}px`, height: `${playIconPx}px` }}
+              className="fill-current"
+            />
           ) : (
-            <Play className="w-3 h-3 fill-current ml-0.5" />
+            <Play
+              style={{ width: `${playIconPx}px`, height: `${playIconPx}px` }}
+              className="fill-current ml-0.5"
+            />
           )}
         </button>
 
@@ -447,11 +515,17 @@ const TrackRow = React.memo<TrackRowProps>(
                 片段
               </span>
             )}
-            <span className="text-[13px] font-semibold text-zinc-800 dark:text-zinc-100 truncate">
+            <span
+              style={{ fontSize: `${titleFontPx}px` }}
+              className="font-semibold text-zinc-800 dark:text-zinc-100 truncate leading-snug"
+            >
               {track.title}
             </span>
           </div>
-          <div className="flex items-center gap-1.5 text-[11px] text-zinc-400 dark:text-zinc-500 truncate">
+          <div
+            style={{ fontSize: `${subFontPx}px` }}
+            className="flex items-center gap-1.5 text-zinc-400 dark:text-zinc-500 truncate"
+          >
             <span>{track.ext}</span>
             {track.sampleRate && <span>· {formatSampleRate(track.sampleRate)}</span>}
             {track.notes && (
@@ -468,26 +542,27 @@ const TrackRow = React.memo<TrackRowProps>(
           </div>
         </div>
 
-        <div className="sf-card-well rounded-lg bg-[#f4f6f9] dark:bg-[#111319] px-1 overflow-hidden">
+        <div className="sf-card-well rounded-xl bg-[#f4f6f9] dark:bg-[#111319] px-1.5 overflow-hidden">
           <MiniWaveform
             trackId={track.id}
             initialPeaks={track.peaks}
             isSelected={isSelected || isPlayingThis}
-            height={32}
+            height={waveHeight}
             onSeekClick={handleSeek}
           />
         </div>
 
         <div className="hidden lg:flex items-center gap-1 justify-end">
-          {track.tags.slice(0, 2).map((tag) => (
+          {track.tags.slice(0, maxTags).map((tag) => (
             <span
               key={tag.id}
               onClick={(e) => {
                 e.stopPropagation();
                 onOpenTagPopover(track.id, e.currentTarget);
               }}
-              className="px-2 py-0.5 rounded-full text-[10.5px] font-medium truncate max-w-[78px]"
+              className="px-2 py-0.5 rounded-full font-medium truncate max-w-[92px]"
               style={{
+                fontSize: `${tagFontPx}px`,
                 backgroundColor: `${tag.color}18`,
                 color: tag.color,
               }}
@@ -501,7 +576,8 @@ const TrackRow = React.memo<TrackRowProps>(
               e.stopPropagation();
               onOpenTagPopover(track.id, e.currentTarget);
             }}
-            className={`px-1.5 py-0.5 rounded-full text-[10.5px] font-medium inline-flex items-center gap-0.5 transition-opacity ${
+            style={{ fontSize: `${tagFontPx}px` }}
+            className={`px-1.5 py-0.5 rounded-full font-medium inline-flex items-center gap-0.5 transition-opacity ${
               isTagPopoverOpen
                 ? 'opacity-100 bg-blue-600 text-white'
                 : 'opacity-0 group-hover:opacity-100 bg-zinc-200/70 dark:bg-white/[0.08] text-zinc-600 dark:text-zinc-300'
@@ -512,7 +588,10 @@ const TrackRow = React.memo<TrackRowProps>(
           </button>
         </div>
 
-        <div className="text-right text-xs text-zinc-500 dark:text-zinc-400 font-mono tabular-nums">
+        <div
+          style={{ fontSize: `${durFontPx}px` }}
+          className="text-right text-zinc-500 dark:text-zinc-400 font-mono tabular-nums"
+        >
           {formatCompactSeconds(track.duration)}
         </div>
 
@@ -548,11 +627,18 @@ export const TrackList: React.FC<TrackListProps> = React.memo(
   ({
     tracks,
     allTags,
+    activeFilter,
+    onSelectFilter,
     searchQuery,
     fontScale = 1,
+    itemScale = 1,
+    onItemScaleChange,
     viewTitle,
     viewMode,
     selectedTrackId,
+    selectedTrackIds,
+    onClearMultiSelect,
+    onTrackDragStart,
     playingTrackId,
     hoverPreviewEnabled,
     onSelectTrack,
@@ -627,20 +713,47 @@ export const TrackList: React.FC<TrackListProps> = React.memo(
       };
     }, [tagAnchor]);
 
+    // Eagle-style Ctrl / Cmd + Mouse Wheel smooth item display zoom
+    const itemScaleRef = useRef(itemScale);
+    itemScaleRef.current = itemScale;
+    useEffect(() => {
+      const el = scrollRef.current;
+      if (!el || !onItemScaleChange) return;
+      const onWheel = (e: WheelEvent) => {
+        if (!e.ctrlKey && !e.metaKey) return;
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.05 : -0.05;
+        const next = Math.max(
+          0.7,
+          Math.min(1.6, Number((itemScaleRef.current + delta).toFixed(2)))
+        );
+        if (next !== itemScaleRef.current) {
+          onItemScaleChange(next);
+        }
+      };
+      el.addEventListener('wheel', onWheel, { passive: false });
+      return () => el.removeEventListener('wheel', onWheel);
+    }, [onItemScaleChange]);
+
     const gridCols = useMemo(() => {
-      if (viewportW >= 1160) return 4;
-      if (viewportW >= 740) return 3;
-      if (viewportW >= 460) return 2;
-      return 1;
-    }, [viewportW]);
+      const targetMinW = Math.round(236 * itemScale);
+      const gap = Math.max(10, Math.round(14 * itemScale));
+      return Math.max(1, Math.min(7, Math.floor((viewportW + gap) / (targetMinW + gap))));
+    }, [viewportW, itemScale]);
 
     const cardRowHeight = useMemo(
-      () => Math.round(CARD_ROW_HEIGHT + Math.max(0, fontScale - 1) * 90),
-      [fontScale]
+      () =>
+        Math.round(
+          CARD_ROW_HEIGHT * (0.34 + 0.66 * itemScale) + Math.max(0, fontScale - 1) * 80
+        ),
+      [fontScale, itemScale]
     );
     const listRowHeight = useMemo(
-      () => Math.round(LIST_ROW_HEIGHT + Math.max(0, fontScale - 1) * 36),
-      [fontScale]
+      () =>
+        Math.round(
+          LIST_ROW_HEIGHT * (0.14 + 0.86 * itemScale) + Math.max(0, fontScale - 1) * 36
+        ),
+      [fontScale, itemScale]
     );
 
     const virtualSlice = useMemo(() => {
@@ -781,9 +894,122 @@ export const TrackList: React.FC<TrackListProps> = React.memo(
       }
     };
 
+    // Eagle Subfolder Drill-Down & Breadcrumb Bar for Group / Tag views
+    const eagleSubfolderContext = useMemo(() => {
+      if (activeFilter.type === 'group') {
+        const subTags = allTags.filter(
+          (t) => (t.groupName || '自定义标签') === activeFilter.groupName
+        );
+        return {
+          parentGroupName: activeFilter.groupName,
+          activeTagId: null as number | null,
+          siblings: subTags,
+        };
+      }
+      if (activeFilter.type === 'tag') {
+        const currentTag = allTags.find((t) => t.id === activeFilter.tagId);
+        if (!currentTag) return null;
+        const grp = currentTag.groupName || '自定义标签';
+        const subTags = allTags.filter((t) => (t.groupName || '自定义标签') === grp);
+        return {
+          parentGroupName: grp,
+          activeTagId: currentTag.id,
+          siblings: subTags,
+        };
+      }
+      return null;
+    }, [activeFilter, allTags]);
+
+    const renderEagleSubfolderBar = () => {
+      if (!eagleSubfolderContext && selectedTrackIds.size <= 1) return null;
+      return (
+        <div className="mb-2.5 flex items-center justify-between gap-2 flex-wrap">
+          {eagleSubfolderContext ? (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={(e) =>
+                  onSelectFilter(
+                    {
+                      type: 'group',
+                      groupName: eagleSubfolderContext.parentGroupName,
+                      label: eagleSubfolderContext.parentGroupName,
+                    },
+                    e.ctrlKey || e.metaKey
+                  )
+                }
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs transition-all active:scale-95 ${
+                  eagleSubfolderContext.activeTagId === null
+                    ? 'sf-nav-active bg-white dark:bg-[#232836] text-zinc-900 dark:text-zinc-100 font-semibold shadow-2xs ring-1 ring-black/[0.06] dark:ring-white/[0.1]'
+                    : 'bg-black/[0.04] dark:bg-white/[0.05] text-zinc-600 dark:text-zinc-300 hover:bg-black/[0.07] dark:hover:bg-white/[0.09]'
+                }`}
+              >
+                <FolderOpen className="w-3.5 h-3.5 text-blue-500" />
+                <span>{eagleSubfolderContext.parentGroupName}</span>
+              </button>
+
+              {eagleSubfolderContext.siblings.length > 0 && (
+                <ChevronRight className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+              )}
+
+              {eagleSubfolderContext.siblings.map((sub) => {
+                const isSubActive = eagleSubfolderContext.activeTagId === sub.id;
+                return (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={(e) =>
+                      onSelectFilter(
+                        { type: 'tag', tagId: sub.id, label: sub.name },
+                        e.ctrlKey || e.metaKey
+                      )
+                    }
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs transition-all active:scale-95 ${
+                      isSubActive
+                        ? 'sf-nav-active bg-white dark:bg-[#232836] text-zinc-900 dark:text-zinc-100 font-semibold shadow-2xs ring-1 ring-blue-400/50'
+                        : 'bg-white/60 dark:bg-white/[0.04] hover:bg-white dark:hover:bg-white/[0.08] text-zinc-600 dark:text-zinc-300 ring-1 ring-black/[0.04] dark:ring-white/[0.06]'
+                    }`}
+                  >
+                    <Folder
+                      className="w-3 h-3 shrink-0"
+                      style={{ color: sub.color, fill: `${sub.color}26` }}
+                    />
+                    <span>{sub.name}</span>
+                    {sub.trackCount > 0 && (
+                      <span className="text-[10.5px] text-zinc-400 dark:text-zinc-500 tabular-nums">
+                        {sub.trackCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div />
+          )}
+
+          {selectedTrackIds.size > 1 && (
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-600 text-white text-xs font-medium shadow-sm">
+              <span>已多选 {selectedTrackIds.size} 项 · 拖入左侧文件夹可批量归类</span>
+              <button
+                type="button"
+                onClick={onClearMultiSelect}
+                className="p-0.5 rounded-full hover:bg-white/20"
+                title="取消多选"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          )}
+        </div>
+      );
+    };
+
     if (tracks.length === 0) {
       return (
-        <div className="sf-empty-canvas flex-1 rounded-[24px] bg-white/60 dark:bg-[#14161d]/60 flex flex-col items-center justify-center p-8 transition-colors">
+        <div className="sf-empty-canvas flex-1 rounded-[24px] bg-white/60 dark:bg-[#14161d]/60 flex flex-col p-6 transition-colors">
+          {renderEagleSubfolderBar()}
+          <div className="flex-1 flex flex-col items-center justify-center">
           <div className="max-w-lg w-full text-center sf-stagger-in">
             <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-b from-blue-50 to-blue-100/70 dark:from-blue-500/20 dark:to-blue-600/10 ring-1 ring-blue-200/60 dark:ring-blue-500/30 flex items-center justify-center mb-4 shadow-2xs">
               <AudioWaveform className="w-7 h-7 text-blue-600 dark:text-blue-400" />
@@ -845,6 +1071,7 @@ export const TrackList: React.FC<TrackListProps> = React.memo(
               </>
             )}
           </div>
+          </div>
         </div>
       );
     }
@@ -855,33 +1082,40 @@ export const TrackList: React.FC<TrackListProps> = React.memo(
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="sf-empty-canvas flex-1 rounded-[24px] bg-transparent overflow-y-auto px-1.5 pt-2 pb-16 transition-colors"
+        className="sf-empty-canvas flex-1 rounded-[24px] bg-transparent overflow-y-auto overflow-x-hidden px-1.5 pt-2 pb-16 transition-colors"
       >
+        {renderEagleSubfolderBar()}
         <div style={{ height: `${virtualSlice.totalHeight}px`, position: 'relative' }}>
           <div style={{ transform: `translateY(${virtualSlice.offsetY}px)` }}>
             {viewMode === 'grid' ? (
               <div
-                className="grid gap-3.5"
-                style={{ gridTemplateColumns: `repeat(${gridCols}, minmax(0, 1fr))` }}
+                className="grid"
+                style={{
+                  gap: `${Math.max(10, Math.round(14 * itemScale))}px`,
+                  gridTemplateColumns: `repeat(${gridCols}, minmax(0, 1fr))`,
+                }}
               >
                 {virtualSlice.items.map((track, localIdx) => {
                   const absIdx = virtualSlice.startIdx + localIdx;
-                  // Non-mechanical randomized stagger delay (0~150ms) inspired by Loooma ux-polish!
                   const randDelay = staggerActive
                     ? ((track.id * 73 + localIdx * 37) % 150)
                     : null;
+                  const isCardSelected =
+                    track.id === selectedTrackId || selectedTrackIds.has(track.id);
                   return (
                     <TrackCard
                       key={track.id}
                       track={track}
                       indexLabel={String(absIdx + 1).padStart(3, '0')}
                       rowHeight={cardRowHeight}
+                      itemScale={itemScale}
                       staggerMs={randDelay}
-                      isSelected={track.id === selectedTrackId}
+                      isSelected={isCardSelected}
                       isPlayingThis={track.id === playingTrackId}
                       isTagPopoverOpen={tagAnchor?.trackId === track.id}
                       noteMatched={queryMatchesTrackNotes(track.notes, searchQuery)}
                       onSelectTrack={onSelectTrack}
+                      onTrackDragStart={onTrackDragStart}
                       onMouseEnterItem={handleMouseEnterItem}
                       onMouseLeaveItem={handleMouseLeaveItem}
                       onToggleFavorite={onToggleFavorite}
@@ -898,17 +1132,21 @@ export const TrackList: React.FC<TrackListProps> = React.memo(
                   const randDelay = staggerActive
                     ? ((track.id * 59 + localIdx * 29) % 120)
                     : null;
+                  const isRowSelected =
+                    track.id === selectedTrackId || selectedTrackIds.has(track.id);
                   return (
                     <TrackRow
                       key={track.id}
                       track={track}
                       rowHeight={listRowHeight}
+                      itemScale={itemScale}
                       staggerMs={randDelay}
-                      isSelected={track.id === selectedTrackId}
+                      isSelected={isRowSelected}
                       isPlayingThis={track.id === playingTrackId}
                       isTagPopoverOpen={tagAnchor?.trackId === track.id}
                       noteMatched={queryMatchesTrackNotes(track.notes, searchQuery)}
                       onSelectTrack={onSelectTrack}
+                      onTrackDragStart={onTrackDragStart}
                       onMouseEnterItem={handleMouseEnterItem}
                       onMouseLeaveItem={handleMouseLeaveItem}
                       onToggleFavorite={onToggleFavorite}

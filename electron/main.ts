@@ -17,6 +17,7 @@ import { SoundFlowDB } from './database';
 import { checkFfmpegSync, trimAudioAsync, trimAudioSync } from './ffmpeg';
 import { extractAudioPeaks } from './peaks';
 import { readAudioMetadata, scanFolderIntoDB } from './scanner';
+import { checkForUpdates, downloadUpdateAsset, launchUpdateInstaller } from './updater';
 import type {
   AppSettings,
   PeaksUpdatePayload,
@@ -293,6 +294,7 @@ function registerIpcHandlers(): void {
     const settings = db.getSettings();
     return {
       folders: db.getFolders(),
+      tagGroups: db.getTagGroups(),
       tags: db.getTags(),
       tracks: db.getTracks(),
       settings,
@@ -348,12 +350,35 @@ function registerIpcHandlers(): void {
     }
   );
 
+  ipcMain.handle('tag:moveToGroup', (_event, tagId: number, groupName: string) => {
+    return db.moveTagToGroup(tagId, groupName);
+  });
+
   ipcMain.handle('tag:delete', (_event, tagId: number) => {
     return db.deleteTag(tagId);
   });
 
+  ipcMain.handle('tagGroup:create', (_event, name: string, color?: string) => {
+    return db.createTagGroup(name, color);
+  });
+
+  ipcMain.handle(
+    'tagGroup:rename',
+    (_event, oldName: string, newName: string, newColor?: string) => {
+      return db.renameTagGroup(oldName, newName, newColor);
+    }
+  );
+
+  ipcMain.handle('tagGroup:delete', (_event, groupName: string) => {
+    return db.deleteTagGroup(groupName);
+  });
+
   ipcMain.handle('track:toggleTag', (_event, trackId: number, tagId: number) => {
     return db.toggleTrackTag(trackId, tagId);
+  });
+
+  ipcMain.handle('track:assignTagBatch', (_event, trackIds: number[], tagId: number) => {
+    return db.assignTagToTracks(trackIds, tagId);
   });
 
   ipcMain.handle('track:toggleFavorite', (_event, trackId: number) => {
@@ -533,6 +558,29 @@ function registerIpcHandlers(): void {
   ipcMain.handle('settings:checkFfmpeg', (_event, ffmpegPath?: string) => {
     const target = ffmpegPath || db.getSettings().ffmpegPath;
     return checkFfmpegSync(target);
+  });
+
+  ipcMain.handle('app:getVersion', () => app.getVersion());
+
+  ipcMain.handle('update:check', async () => {
+    return checkForUpdates();
+  });
+
+  ipcMain.handle(
+    'update:download',
+    async (_event, downloadUrl: string, assetName: string) => {
+      return downloadUpdateAsset(mainWindow, downloadUrl, assetName);
+    }
+  );
+
+  ipcMain.handle('update:install', async (_event, filePath: string) => {
+    return launchUpdateInstaller(filePath);
+  });
+
+  ipcMain.handle('shell:openExternal', async (_event, url: string) => {
+    if (!url || !/^https?:\/\//i.test(url)) return false;
+    await shell.openExternal(url);
+    return true;
   });
 }
 

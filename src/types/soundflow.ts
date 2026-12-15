@@ -6,6 +6,12 @@ export interface FolderRecord {
   trackCount: number;
 }
 
+export interface TagGroupRecord {
+  name: string;
+  color: string;
+  sortOrder: number;
+}
+
 export interface TagRecord {
   id: number;
   name: string;
@@ -50,6 +56,7 @@ export interface AppSettings {
   defaultExportFormat: 'wav' | 'mp3';
   hoverPreview: boolean;
   fontScale: number;
+  itemScale: number;
   theme: ThemeMode;
 }
 
@@ -82,6 +89,7 @@ export interface ScanResult {
 
 export interface LibrarySnapshot {
   folders: FolderRecord[];
+  tagGroups: TagGroupRecord[];
   tags: TagRecord[];
   tracks: TrackRecord[];
   settings: AppSettings;
@@ -91,6 +99,31 @@ export interface LibrarySnapshot {
 export interface PeaksUpdatePayload {
   trackId: number;
   peaks: number[];
+}
+
+export interface UpdateInfo {
+  currentVersion: string;
+  latestVersion: string;
+  hasUpdate: boolean;
+  releaseName: string;
+  releaseNotes: string;
+  publishedAt: string;
+  releaseUrl: string;
+  downloadUrl: string | null;
+  assetName: string | null;
+  assetSize: number | null;
+  incrementalSupported?: boolean;
+  error?: string;
+}
+
+export interface UpdateDownloadProgress {
+  status: 'downloading' | 'downloaded' | 'error';
+  percent: number;
+  transferred: number;
+  total: number;
+  filePath?: string;
+  isIncremental?: boolean;
+  error?: string;
 }
 
 export interface SoundFlowAPI {
@@ -107,8 +140,17 @@ export interface SoundFlowAPI {
     groupName?: string
   ) => Promise<TagRecord>;
   renameTag: (tagId: number, newName: string, newColor?: string) => Promise<TagRecord | null>;
+  moveTagToGroup: (tagId: number, groupName: string) => Promise<TagRecord | null>;
   deleteTag: (tagId: number) => Promise<boolean>;
+  createTagGroup: (name: string, color?: string) => Promise<TagGroupRecord>;
+  renameTagGroup: (
+    oldName: string,
+    newName: string,
+    newColor?: string
+  ) => Promise<{ tagGroups: TagGroupRecord[]; tags: TagRecord[] }>;
+  deleteTagGroup: (groupName: string) => Promise<boolean>;
   toggleTrackTag: (trackId: number, tagId: number) => Promise<TrackRecord | null>;
+  assignTagToTracks: (trackIds: number[], tagId: number) => Promise<TrackRecord[]>;
   toggleFavorite: (trackId: number) => Promise<TrackRecord | null>;
   setTrackRating: (trackId: number, rating: number) => Promise<TrackRecord | null>;
   updateTrackNotes: (trackId: number, notes: string) => Promise<TrackRecord | null>;
@@ -133,6 +175,16 @@ export interface SoundFlowAPI {
   getMediaUrl: (filePath: string) => string;
   getPathForFile: (file: File) => string;
   onPeaksUpdated: (cb: (batch: PeaksUpdatePayload[]) => void) => () => void;
+
+  getAppVersion: () => Promise<string>;
+  checkForUpdates: () => Promise<UpdateInfo>;
+  downloadUpdate: (
+    downloadUrl: string,
+    assetName: string
+  ) => Promise<{ ok: boolean; filePath?: string; error?: string }>;
+  installUpdate: (filePath: string) => Promise<boolean>;
+  openExternalUrl: (url: string) => Promise<boolean>;
+  onUpdateDownloadProgress: (cb: (payload: UpdateDownloadProgress) => void) => () => void;
 }
 
 declare global {

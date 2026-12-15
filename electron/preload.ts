@@ -5,6 +5,7 @@ import type {
   SoundFlowAPI,
   ThemeMode,
   TrimRequest,
+  UpdateDownloadProgress,
 } from '../src/types/soundflow';
 
 const api: SoundFlowAPI = {
@@ -22,9 +23,18 @@ const api: SoundFlowAPI = {
   ) => ipcRenderer.invoke('tag:create', name, color, kind, groupName),
   renameTag: (tagId: number, newName: string, newColor?: string) =>
     ipcRenderer.invoke('tag:rename', tagId, newName, newColor),
+  moveTagToGroup: (tagId: number, groupName: string) =>
+    ipcRenderer.invoke('tag:moveToGroup', tagId, groupName),
   deleteTag: (tagId: number) => ipcRenderer.invoke('tag:delete', tagId),
+  createTagGroup: (name: string, color?: string) =>
+    ipcRenderer.invoke('tagGroup:create', name, color),
+  renameTagGroup: (oldName: string, newName: string, newColor?: string) =>
+    ipcRenderer.invoke('tagGroup:rename', oldName, newName, newColor),
+  deleteTagGroup: (groupName: string) => ipcRenderer.invoke('tagGroup:delete', groupName),
   toggleTrackTag: (trackId: number, tagId: number) =>
     ipcRenderer.invoke('track:toggleTag', trackId, tagId),
+  assignTagToTracks: (trackIds: number[], tagId: number) =>
+    ipcRenderer.invoke('track:assignTagBatch', trackIds, tagId),
   toggleFavorite: (trackId: number) => ipcRenderer.invoke('track:toggleFavorite', trackId),
   setTrackRating: (trackId: number, rating: number) =>
     ipcRenderer.invoke('track:setRating', trackId, rating),
@@ -61,6 +71,19 @@ const api: SoundFlowAPI = {
     const listener = (_e: Electron.IpcRendererEvent, batch: PeaksUpdatePayload[]) => cb(batch);
     ipcRenderer.on('peaks:updated', listener);
     return () => ipcRenderer.removeListener('peaks:updated', listener);
+  },
+
+  getAppVersion: () => ipcRenderer.invoke('app:getVersion'),
+  checkForUpdates: () => ipcRenderer.invoke('update:check'),
+  downloadUpdate: (downloadUrl: string, assetName: string) =>
+    ipcRenderer.invoke('update:download', downloadUrl, assetName),
+  installUpdate: (filePath: string) => ipcRenderer.invoke('update:install', filePath),
+  openExternalUrl: (url: string) => ipcRenderer.invoke('shell:openExternal', url),
+  onUpdateDownloadProgress: (cb: (payload: UpdateDownloadProgress) => void) => {
+    const listener = (_e: Electron.IpcRendererEvent, payload: UpdateDownloadProgress) =>
+      cb(payload);
+    ipcRenderer.on('update:downloadProgress', listener);
+    return () => ipcRenderer.removeListener('update:downloadProgress', listener);
   },
 };
 

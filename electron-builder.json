@@ -13,6 +13,13 @@
     "output": "release",
     "buildResources": "build"
   },
+  "publish": [
+    {
+      "provider": "github",
+      "owner": "klf201789-blip",
+      "repo": "SoundFlow"
+    }
+  ],
   "files": [
     "dist/**/*",
     "dist-electron/**/*",
@@ -22,6 +29,7 @@
   ],
   "win": {
     "icon": "build/icon.ico",
+    "verifyUpdateCodeSignature": false,
     "extraResources": [
       {
         "from": "build/bin/ffmpeg.exe",

@@ -4,6 +4,7 @@ import path from 'node:path';
 import type {
   AppSettings,
   FolderRecord,
+  TagGroupRecord,
   TagRecord,
   ThemeMode,
   TrackRecord,
@@ -99,6 +100,12 @@ export class SoundFlowDB {
         group_name TEXT NOT NULL DEFAULT '自定义标签'
       );
 
+      CREATE TABLE IF NOT EXISTS tag_groups (
+        name TEXT PRIMARY KEY,
+        color TEXT NOT NULL DEFAULT '#3b82f6',
+        sort_order INTEGER NOT NULL DEFAULT 100
+      );
+
       CREATE TABLE IF NOT EXISTS track_tags (
         track_id INTEGER NOT NULL,
         tag_id INTEGER NOT NULL,
@@ -173,6 +180,8 @@ export class SoundFlowDB {
       ['卡通 / 弹跳', '#f59e0b', '短视频与综艺'],
       ['叮 / 闪光提示', '#10b981', '短视频与综艺'],
       ['鼓掌 / 欢呼', '#db2777', '短视频与综艺'],
+      ['倒计时 / 滴答', '#0284c7', '短视频与综艺'],
+      ['惊叹 / 悬念梗', '#9333ea', '短视频与综艺'],
 
       // 3. 界面与科技
       ['UI 提示音', '#059669', '界面与科技'],
@@ -226,6 +235,42 @@ export class SoundFlowDB {
       this.setSetting('seededTagPackVersion', 'v2');
     }
 
+    // One-time v3 backfill: ensure「短视频与综艺」always has its preset sub-categories
+    // for users upgrading from earlier versions where that group was empty
+    if (this.getSetting('seededTagPackVersion') !== 'v3') {
+      const varietyPresets: Array<[string, string]> = [
+        ['综艺搞笑 / 花字', '#ea580c'],
+        ['卡通 / 弹跳', '#f59e0b'],
+        ['叮 / 闪光提示', '#10b981'],
+        ['鼓掌 / 欢呼', '#db2777'],
+        ['倒计时 / 滴答', '#0284c7'],
+        ['惊叹 / 悬念梗', '#9333ea'],
+      ];
+      const existingVarietyCountStmt = this.db.prepare(
+        "SELECT COUNT(*) FROM tags WHERE group_name = '短视频与综艺'"
+      );
+      const existingVarietyCount = existingVarietyCountStmt.step()
+        ? Number(existingVarietyCountStmt.get()[0])
+        : 0;
+      existingVarietyCountStmt.free();
+
+      if (existingVarietyCount === 0) {
+        const insertVarietyStmt = this.db.prepare(
+          "INSERT OR IGNORE INTO tags (name, color, kind, group_name) VALUES (?, ?, 'category', '短视频与综艺')"
+        );
+        const fixVarietyGroupStmt = this.db.prepare(
+          "UPDATE tags SET group_name = '短视频与综艺' WHERE name = ?"
+        );
+        for (const [name, color] of varietyPresets) {
+          insertVarietyStmt.run([name, color]);
+          fixVarietyGroupStmt.run([name]);
+        }
+        insertVarietyStmt.free();
+        fixVarietyGroupStmt.free();
+      }
+      this.setSetting('seededTagPackVersion', 'v3');
+    }
+
     // Deduplicate legacy "重音 / 打击" vs "重音 Impact" if both exist
     const allCurrentTags = this.getTags();
     const legacyImpact = allCurrentTags.find((t) => t.name === '重音 / 打击');
@@ -243,7 +288,30 @@ export class SoundFlowDB {
     if (!this.getSetting('defaultExportFormat')) this.setSetting('defaultExportFormat', 'wav');
     if (!this.getSetting('hoverPreview')) this.setSetting('hoverPreview', 'true');
     if (!this.getSetting('fontScale')) this.setSetting('fontScale', '1');
+    if (!this.getSetting('itemScale')) this.setSetting('itemScale', '1');
     if (!this.getSetting('uiTheme')) this.setSetting('uiTheme', 'glass-light');
+
+    const defaultGroups: Array<[string, string, number]> = [
+      ['转场与节奏', '#0891b2', 10],
+      ['短视频与综艺', '#f59e0b', 20],
+      ['界面与科技', '#059669', 30],
+      ['动作与拟音', '#e11d48', 40],
+      ['环境与人声', '#7c3aed', 50],
+      ['配乐 BGM', '#2563eb', 60],
+    ];
+    if (this.getSetting('seededTagGroupsVersion') !== 'v1') {
+      const grpStmt = this.db.prepare(
+        'INSERT OR IGNORE INTO tag_groups (name, color, sort_order) VALUES (?, ?, ?)'
+      );
+      for (const [gName, gColor, gOrder] of defaultGroups) {
+        grpStmt.run([gName, gColor, gOrder]);
+      }
+      grpStmt.free();
+      this.setSetting('seededTagGroupsVersion', 'v1');
+    }
+    this.db.run(
+      "INSERT OR IGNORE INTO tag_groups (name, color, sort_order) SELECT DISTINCT group_name, '#3b82f6', 100 FROM tags WHERE group_name != ''"
+    );
   }
 
   persist(): void {
@@ -283,6 +351,10 @@ export class SoundFlowDB {
     const fontScale = Number.isFinite(rawScale)
       ? Math.max(0.85, Math.min(1.35, rawScale))
       : 1;
+    const rawItemScale = Number(this.getSetting('itemScale') || '1');
+    const itemScale = Number.isFinite(rawItemScale)
+      ? Math.max(0.7, Math.min(1.6, rawItemScale))
+      : 1;
     const rawTheme = this.getSetting('uiTheme') || 'glass-light';
     const validThemes: ThemeMode[] = ['light', 'dark', 'glass-light', 'glass-dark'];
     const theme: ThemeMode = validThemes.includes(rawTheme as ThemeMode)
@@ -294,6 +366,7 @@ export class SoundFlowDB {
       defaultExportFormat: (this.getSetting('defaultExportFormat') as 'wav' | 'mp3') || 'wav',
       hoverPreview: this.getSetting('hoverPreview') !== 'false',
       fontScale,
+      itemScale,
       theme,
     };
   }
@@ -310,6 +383,10 @@ export class SoundFlowDB {
     if (partial.fontScale !== undefined && Number.isFinite(partial.fontScale)) {
       const clamped = Math.max(0.85, Math.min(1.35, Number(partial.fontScale.toFixed(2))));
       this.setSetting('fontScale', String(clamped));
+    }
+    if (partial.itemScale !== undefined && Number.isFinite(partial.itemScale)) {
+      const clamped = Math.max(0.7, Math.min(1.6, Number(partial.itemScale.toFixed(2))));
+      this.setSetting('itemScale', String(clamped));
     }
     if (partial.theme !== undefined) {
       this.setSetting('uiTheme', partial.theme);
@@ -365,6 +442,91 @@ export class SoundFlowDB {
     return true;
   }
 
+  getTagGroups(): TagGroupRecord[] {
+    const res = this.db.exec(
+      'SELECT name, color, sort_order FROM tag_groups ORDER BY sort_order ASC, rowid ASC'
+    );
+    if (!res[0]) return [];
+    return res[0].values.map((row) => ({
+      name: String(row[0]),
+      color: String(row[1] || '#3b82f6'),
+      sortOrder: Number(row[2] ?? 100),
+    }));
+  }
+
+  createTagGroup(name: string, color = '#3b82f6'): TagGroupRecord {
+    const trimmed = name.trim();
+    if (!trimmed) {
+      return this.getTagGroups()[0] ?? { name: '新建分组', color, sortOrder: 100 };
+    }
+    const maxRes = this.db.exec('SELECT COALESCE(MAX(sort_order), 60) FROM tag_groups');
+    const nextOrder = maxRes[0]?.values[0] ? Number(maxRes[0].values[0][0]) + 10 : 100;
+    this.db.run(
+      'INSERT OR IGNORE INTO tag_groups (name, color, sort_order) VALUES (?, ?, ?)',
+      [trimmed, color, nextOrder]
+    );
+    this.persist();
+    return (
+      this.getTagGroups().find((g) => g.name === trimmed) ?? {
+        name: trimmed,
+        color,
+        sortOrder: nextOrder,
+      }
+    );
+  }
+
+  renameTagGroup(
+    oldName: string,
+    newName: string,
+    newColor?: string
+  ): { tagGroups: TagGroupRecord[]; tags: TagRecord[] } {
+    const trimmedNew = newName.trim();
+    const existing = this.getTagGroups().find((g) => g.name === oldName);
+    const colorToUse = newColor || existing?.color || '#3b82f6';
+    const orderToUse = existing?.sortOrder ?? 100;
+
+    if (!trimmedNew || trimmedNew === oldName) {
+      if (newColor && existing) {
+        this.db.run('UPDATE tag_groups SET color = ? WHERE name = ?', [newColor, oldName]);
+        this.persist();
+      }
+      return { tagGroups: this.getTagGroups(), tags: this.getTags() };
+    }
+
+    const targetExists = this.getTagGroups().some((g) => g.name === trimmedNew);
+    if (!targetExists) {
+      this.db.run(
+        'INSERT INTO tag_groups (name, color, sort_order) VALUES (?, ?, ?)',
+        [trimmedNew, colorToUse, orderToUse]
+      );
+    } else if (newColor) {
+      this.db.run('UPDATE tag_groups SET color = ? WHERE name = ?', [newColor, trimmedNew]);
+    }
+    this.db.run('UPDATE tags SET group_name = ? WHERE group_name = ?', [trimmedNew, oldName]);
+    this.db.run('DELETE FROM tag_groups WHERE name = ?', [oldName]);
+    this.persist();
+    return { tagGroups: this.getTagGroups(), tags: this.getTags() };
+  }
+
+  deleteTagGroup(groupName: string): boolean {
+    const stmt = this.db.prepare('SELECT id FROM tags WHERE group_name = ?');
+    stmt.bind([groupName]);
+    const tagIds: number[] = [];
+    while (stmt.step()) {
+      tagIds.push(Number(stmt.get()[0]));
+    }
+    stmt.free();
+
+    if (tagIds.length > 0) {
+      const ph = tagIds.map(() => '?').join(',');
+      this.db.run(`DELETE FROM track_tags WHERE tag_id IN (${ph})`, tagIds);
+      this.db.run(`DELETE FROM tags WHERE id IN (${ph})`, tagIds);
+    }
+    this.db.run('DELETE FROM tag_groups WHERE name = ?', [groupName]);
+    this.persist();
+    return true;
+  }
+
   getTags(): TagRecord[] {
     const res = this.db.exec(`
       SELECT tg.id, tg.name, tg.color, tg.kind, tg.group_name, COUNT(tt.track_id) as track_count
@@ -391,12 +553,29 @@ export class SoundFlowDB {
     groupName = '自定义标签'
   ): TagRecord {
     const trimmed = name.trim();
+    const grp = groupName.trim() || '自定义标签';
+    this.db.run(
+      'INSERT OR IGNORE INTO tag_groups (name, color, sort_order) VALUES (?, ?, 100)',
+      [grp, color]
+    );
     this.db.run(
       'INSERT OR IGNORE INTO tags (name, color, kind, group_name) VALUES (?, ?, ?, ?)',
-      [trimmed, color, kind, groupName]
+      [trimmed, color, kind, grp]
     );
     this.persist();
     return this.getTags().find((t) => t.name === trimmed)!;
+  }
+
+  moveTagToGroup(tagId: number, groupName: string): TagRecord | null {
+    const grp = groupName.trim();
+    if (!grp) return this.getTags().find((t) => t.id === tagId) ?? null;
+    this.db.run(
+      "INSERT OR IGNORE INTO tag_groups (name, color, sort_order) VALUES (?, '#3b82f6', 100)",
+      [grp]
+    );
+    this.db.run('UPDATE tags SET group_name = ? WHERE id = ?', [grp, tagId]);
+    this.persist();
+    return this.getTags().find((t) => t.id === tagId) ?? null;
   }
 
   renameTag(tagId: number, newName: string, newColor?: string): TagRecord | null {
@@ -694,6 +873,24 @@ export class SoundFlowDB {
     }
     this.persist();
     return this.getTrackById(trackId);
+  }
+
+  assignTagToTracks(trackIds: number[], tagId: number): TrackRecord[] {
+    if (!Array.isArray(trackIds) || trackIds.length === 0) return [];
+    const stmt = this.db.prepare(
+      'INSERT OR IGNORE INTO track_tags (track_id, tag_id) VALUES (?, ?)'
+    );
+    for (const tid of trackIds) {
+      stmt.run([Number(tid), tagId]);
+    }
+    stmt.free();
+    this.persist();
+    const updated: TrackRecord[] = [];
+    for (const tid of trackIds) {
+      const tr = this.getTrackById(Number(tid));
+      if (tr) updated.push(tr);
+    }
+    return updated;
   }
 
   toggleFavorite(trackId: number): TrackRecord | null {
