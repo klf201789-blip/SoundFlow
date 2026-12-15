@@ -40,6 +40,8 @@ const api: SoundFlowAPI = {
     ipcRenderer.invoke('track:setRating', trackId, rating),
   updateTrackNotes: (trackId: number, notes: string) =>
     ipcRenderer.invoke('track:updateNotes', trackId, notes),
+  renameTrack: (trackId: number, newTitle: string) =>
+    ipcRenderer.invoke('track:rename', trackId, newTitle),
   deleteClipTrack: (trackId: number, deleteFile: boolean) =>
     ipcRenderer.invoke('track:deleteClip', trackId, deleteFile),
 

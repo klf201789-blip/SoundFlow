@@ -59,7 +59,7 @@ export default function App() {
   const [sortBy, setSortBy] = useState<SortKey>('name');
   const [showInspector, setShowInspector] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
-  const [appVersion, setAppVersion] = useState('1.2.0');
+  const [appVersion, setAppVersion] = useState('1.2.1');
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
@@ -805,6 +805,17 @@ export default function App() {
     }
   }, []);
 
+  const handleRenameTrack = useCallback(
+    async (trackId: number, newTitle: string) => {
+      const updated = await window.soundflow.renameTrack(trackId, newTitle);
+      if (updated) {
+        setTracks((prev) => prev.map((t) => (t.id === trackId ? updated : t)));
+        notify(`已重命名为「${updated.title}」`, 'success');
+      }
+    },
+    [notify]
+  );
+
   const handleCopyFile = useCallback(
     async (track: TrackRecord) => {
       const ok = await window.soundflow.copyFileToClipboard(track.filePath);
@@ -1152,6 +1163,7 @@ export default function App() {
                 onToggleFavorite={handleToggleFavorite}
                 onSetRating={handleSetRating}
                 onUpdateNotes={handleUpdateNotes}
+                onRenameTrack={handleRenameTrack}
                 onCopyFile={handleCopyFile}
               />
             )}

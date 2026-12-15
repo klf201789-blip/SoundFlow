@@ -658,13 +658,8 @@ export const TrackList: React.FC<TrackListProps> = React.memo(
     const [viewportH, setViewportH] = useState(640);
     const [viewportW, setViewportW] = useState(820);
 
-    // Randomized stagger entrance active briefly whenever switching category / viewMode!
-    const [staggerActive, setStaggerActive] = useState(true);
-    useEffect(() => {
-      setStaggerActive(true);
-      const t = window.setTimeout(() => setStaggerActive(false), 480);
-      return () => window.clearTimeout(t);
-    }, [viewTitle, viewMode]);
+    // Keep subfolder switching instantaneous (no redundant double-render stagger lag)
+    const staggerActive = false;
 
     const [tagAnchor, setTagAnchor] = useState<TagPopoverAnchor | null>(null);
     const [tagFilterInput, setTagFilterInput] = useState('');
@@ -938,9 +933,9 @@ export const TrackList: React.FC<TrackListProps> = React.memo(
                     e.ctrlKey || e.metaKey
                   )
                 }
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs transition-all active:scale-95 ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors active:scale-95 ${
                   eagleSubfolderContext.activeTagId === null
-                    ? 'sf-nav-active bg-white dark:bg-[#232836] text-zinc-900 dark:text-zinc-100 font-semibold shadow-2xs ring-1 ring-black/[0.06] dark:ring-white/[0.1]'
+                    ? 'sf-nav-active bg-white dark:bg-[#232836] text-zinc-900 dark:text-zinc-100 shadow-2xs ring-1 ring-black/[0.06] dark:ring-white/[0.1]'
                     : 'bg-black/[0.04] dark:bg-white/[0.05] text-zinc-600 dark:text-zinc-300 hover:bg-black/[0.07] dark:hover:bg-white/[0.09]'
                 }`}
               >
@@ -964,9 +959,9 @@ export const TrackList: React.FC<TrackListProps> = React.memo(
                         e.ctrlKey || e.metaKey
                       )
                     }
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs transition-all active:scale-95 ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors active:scale-95 ${
                       isSubActive
-                        ? 'sf-nav-active bg-white dark:bg-[#232836] text-zinc-900 dark:text-zinc-100 font-semibold shadow-2xs ring-1 ring-blue-400/50'
+                        ? 'sf-nav-active bg-white dark:bg-[#232836] text-zinc-900 dark:text-zinc-100 shadow-2xs ring-1 ring-blue-400/50'
                         : 'bg-white/60 dark:bg-white/[0.04] hover:bg-white dark:hover:bg-white/[0.08] text-zinc-600 dark:text-zinc-300 ring-1 ring-black/[0.04] dark:ring-white/[0.06]'
                     }`}
                   >
@@ -1005,86 +1000,85 @@ export const TrackList: React.FC<TrackListProps> = React.memo(
       );
     };
 
-    if (tracks.length === 0) {
-      return (
-        <div className="sf-empty-canvas flex-1 rounded-[24px] bg-white/60 dark:bg-[#14161d]/60 flex flex-col p-6 transition-colors">
-          {renderEagleSubfolderBar()}
-          <div className="flex-1 flex flex-col items-center justify-center">
-          <div className="max-w-lg w-full text-center sf-stagger-in">
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-b from-blue-50 to-blue-100/70 dark:from-blue-500/20 dark:to-blue-600/10 ring-1 ring-blue-200/60 dark:ring-blue-500/30 flex items-center justify-center mb-4 shadow-2xs">
-              <AudioWaveform className="w-7 h-7 text-blue-600 dark:text-blue-400" />
-            </div>
-            <h3 className="text-[17px] font-semibold text-zinc-900 dark:text-zinc-100 mb-1.5">
-              {hasFolders ? '没有找到匹配的音频素材' : '打造你的本地音效与配乐工作台'}
-            </h3>
-            <p className="text-[13px] text-zinc-500 dark:text-zinc-400 mb-6 leading-relaxed">
-              {hasFolders
-                ? '试试清空搜索词（支持场景备注、拼音首字母如 bd）、切换格式，或选择其他分类。'
-                : '采用原地索引技术，无需复制或移动你硬盘里的原有文件，即刻预览波形、裁剪片段并拖入剪辑软件。'}
-            </p>
-
-            {!hasFolders && (
-              <>
-                <div className="grid grid-cols-3 gap-3 mb-6 text-left">
-                  <div className="sf-card sf-card-motion p-3.5 rounded-2xl bg-white dark:bg-[#191c25] border border-zinc-200/75 dark:border-white/[0.06]">
-                    <div className="w-6 h-6 rounded-lg bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 flex items-center justify-center mb-2">
-                      <FolderPlus className="w-3.5 h-3.5" />
-                    </div>
-                    <div className="text-xs font-semibold text-zinc-800 dark:text-zinc-100 mb-0.5">
-                      1. 关联文件夹
-                    </div>
-                    <div className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-normal">
-                      原地扫描已有音效目录，零额外空间占用
-                    </div>
-                  </div>
-                  <div className="sf-card sf-card-motion p-3.5 rounded-2xl bg-white dark:bg-[#191c25] border border-zinc-200/75 dark:border-white/[0.06]">
-                    <div className="w-6 h-6 rounded-lg bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 flex items-center justify-center mb-2">
-                      <Scissors className="w-3.5 h-3.5" />
-                    </div>
-                    <div className="text-xs font-semibold text-zinc-800 dark:text-zinc-100 mb-0.5">
-                      2. 波形截取
-                    </div>
-                    <div className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-normal">
-                      悬停即试听，底部灵动岛展开框选入出点
-                    </div>
-                  </div>
-                  <div className="sf-card sf-card-motion p-3.5 rounded-2xl bg-white dark:bg-[#191c25] border border-zinc-200/75 dark:border-white/[0.06]">
-                    <div className="w-6 h-6 rounded-lg bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mb-2">
-                      <MousePointerClick className="w-3.5 h-3.5" />
-                    </div>
-                    <div className="text-xs font-semibold text-zinc-800 dark:text-zinc-100 mb-0.5">
-                      3. 拖入剪辑
-                    </div>
-                    <div className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-normal">
-                      直接拖进剪映、PR、达芬奇、AE 时间轴
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  onClick={onAddFolder}
-                  className="sf-btn-sheen sf-primary-cta inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-[13px] font-semibold shadow-md shadow-blue-600/20 transition-all"
-                >
-                  <FolderPlus className="w-4 h-4" />
-                  <span>选择本地音乐 / 音效文件夹</span>
-                </button>
-              </>
-            )}
-          </div>
-          </div>
-        </div>
-      );
-    }
-
     const assignedPopoverTagIds = new Set(activePopoverTrack?.tags.map((t) => t.id) ?? []);
 
     return (
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="sf-empty-canvas flex-1 rounded-[24px] bg-transparent overflow-y-auto overflow-x-hidden px-1.5 pt-2 pb-16 transition-colors"
+        className={`sf-empty-canvas flex-1 rounded-[24px] overflow-y-auto overflow-x-hidden px-1.5 pt-2 pb-16 flex flex-col transition-colors ${
+          tracks.length === 0 && !hasFolders
+            ? 'bg-white/60 dark:bg-[#14161d]/60'
+            : 'bg-transparent'
+        }`}
       >
         {renderEagleSubfolderBar()}
+
+        {tracks.length === 0 ? (
+          <div className="flex-1 flex flex-col items-center justify-center p-6">
+            <div className="max-w-lg w-full text-center">
+              <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-b from-blue-50 to-blue-100/70 dark:from-blue-500/20 dark:to-blue-600/10 ring-1 ring-blue-200/60 dark:ring-blue-500/30 flex items-center justify-center mb-4 shadow-2xs">
+                <AudioWaveform className="w-7 h-7 text-blue-600 dark:text-blue-400" />
+              </div>
+              <h3 className="text-[17px] font-semibold text-zinc-900 dark:text-zinc-100 mb-1.5">
+                {hasFolders ? '没有找到匹配的音频素材' : '打造你的本地音效与配乐工作台'}
+              </h3>
+              <p className="text-[13px] text-zinc-500 dark:text-zinc-400 mb-6 leading-relaxed">
+                {hasFolders
+                  ? '试试清空搜索词（支持场景备注、拼音首字母如 bd）、切换格式，或将音频拖入该分类文件夹。'
+                  : '采用原地索引技术，无需复制或移动你硬盘里的原有文件，即刻预览波形、裁剪片段并拖入剪辑软件。'}
+              </p>
+
+              {!hasFolders && (
+                <>
+                  <div className="grid grid-cols-3 gap-3 mb-6 text-left">
+                    <div className="sf-card sf-card-motion p-3.5 rounded-2xl bg-white dark:bg-[#191c25] border border-zinc-200/75 dark:border-white/[0.06]">
+                      <div className="w-6 h-6 rounded-lg bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 flex items-center justify-center mb-2">
+                        <FolderPlus className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="text-xs font-semibold text-zinc-800 dark:text-zinc-100 mb-0.5">
+                        1. 关联文件夹
+                      </div>
+                      <div className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-normal">
+                        原地扫描已有音效目录，零额外空间占用
+                      </div>
+                    </div>
+                    <div className="sf-card sf-card-motion p-3.5 rounded-2xl bg-white dark:bg-[#191c25] border border-zinc-200/75 dark:border-white/[0.06]">
+                      <div className="w-6 h-6 rounded-lg bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 flex items-center justify-center mb-2">
+                        <Scissors className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="text-xs font-semibold text-zinc-800 dark:text-zinc-100 mb-0.5">
+                        2. 波形截取
+                      </div>
+                      <div className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-normal">
+                        悬停即试听，底部灵动岛展开框选入出点
+                      </div>
+                    </div>
+                    <div className="sf-card sf-card-motion p-3.5 rounded-2xl bg-white dark:bg-[#191c25] border border-zinc-200/75 dark:border-white/[0.06]">
+                      <div className="w-6 h-6 rounded-lg bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mb-2">
+                        <MousePointerClick className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="text-xs font-semibold text-zinc-800 dark:text-zinc-100 mb-0.5">
+                        3. 拖入剪辑
+                      </div>
+                      <div className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-normal">
+                        直接拖进剪映、PR、达芬奇、AE 时间轴
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={onAddFolder}
+                    className="sf-btn-sheen sf-primary-cta inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-[13px] font-semibold shadow-md shadow-blue-600/20 transition-all"
+                  >
+                    <FolderPlus className="w-4 h-4" />
+                    <span>选择本地音乐 / 音效文件夹</span>
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        ) : (
         <div style={{ height: `${virtualSlice.totalHeight}px`, position: 'relative' }}>
           <div style={{ transform: `translateY(${virtualSlice.offsetY}px)` }}>
             {viewMode === 'grid' ? (
@@ -1159,6 +1153,7 @@ export const TrackList: React.FC<TrackListProps> = React.memo(
             )}
           </div>
         </div>
+        )}
 
         {/* Portal Floating Tag Picker Menu with sf-popover-in spring reveal */}
         {tagAnchor &&

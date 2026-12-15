@@ -154,6 +154,7 @@ export interface SoundFlowAPI {
   toggleFavorite: (trackId: number) => Promise<TrackRecord | null>;
   setTrackRating: (trackId: number, rating: number) => Promise<TrackRecord | null>;
   updateTrackNotes: (trackId: number, notes: string) => Promise<TrackRecord | null>;
+  renameTrack: (trackId: number, newTitle: string) => Promise<TrackRecord | null>;
   deleteClipTrack: (trackId: number, deleteFile: boolean) => Promise<boolean>;
 
   requestPeaks: (trackIds: number[]) => void;

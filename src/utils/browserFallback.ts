@@ -324,6 +324,12 @@ export function ensureBrowserPreviewFallback(): void {
     toggleFavorite: async () => null,
     setTrackRating: async () => null,
     updateTrackNotes: async () => null,
+    renameTrack: async (trackId, newTitle) => {
+      const tr = demoTracks.find((t) => t.id === trackId);
+      if (!tr) return null;
+      tr.title = newTitle.trim() || tr.title;
+      return { ...tr };
+    },
     deleteClipTrack: async () => true,
     requestPeaks: () => {},
     exportClip: async () => ({ ok: false, error: 'Preview mode' }),
@@ -347,12 +353,12 @@ export function ensureBrowserPreviewFallback(): void {
     getMediaUrl: (p) => p,
     getPathForFile: (f) => f.name,
     onPeaksUpdated: () => () => {},
-    getAppVersion: async () => '1.2.0',
+    getAppVersion: async () => '1.2.1',
     checkForUpdates: async () => ({
-      currentVersion: '1.2.0',
-      latestVersion: '1.2.0',
+      currentVersion: '1.2.1',
+      latestVersion: '1.2.1',
       hasUpdate: false,
-      releaseName: 'SoundFlow v1.2.0',
+      releaseName: 'SoundFlow v1.2.1',
       releaseNotes: '',
       publishedAt: '',
       releaseUrl: 'https://github.com/klf201789-blip/SoundFlow/releases',

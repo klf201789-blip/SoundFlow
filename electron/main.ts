@@ -393,6 +393,10 @@ function registerIpcHandlers(): void {
     return db.updateTrackNotes(trackId, notes);
   });
 
+  ipcMain.handle('track:rename', (_event, trackId: number, newTitle: string) => {
+    return db.renameTrack(trackId, newTitle);
+  });
+
   ipcMain.handle('track:deleteClip', (_event, trackId: number, deleteFile: boolean) => {
     const track = db.getTrackById(trackId);
     if (track && deleteFile && fs.existsSync(track.filePath)) {

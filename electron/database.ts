@@ -649,7 +649,7 @@ export class SoundFlowDB {
         folder_id = excluded.folder_id,
         sub_dir = excluded.sub_dir,
         file_name = excluded.file_name,
-        title = excluded.title,
+        title = CASE WHEN tracks.title != '' THEN tracks.title ELSE excluded.title END,
         ext = excluded.ext,
         size = excluded.size,
         duration = excluded.duration,
@@ -911,6 +911,14 @@ export class SoundFlowDB {
 
   updateTrackNotes(trackId: number, notes: string): TrackRecord | null {
     this.db.run('UPDATE tracks SET notes = ? WHERE id = ?', [notes, trackId]);
+    this.persist();
+    return this.getTrackById(trackId);
+  }
+
+  renameTrack(trackId: number, newTitle: string): TrackRecord | null {
+    const trimmed = newTitle.trim();
+    if (!trimmed) return this.getTrackById(trackId);
+    this.db.run('UPDATE tracks SET title = ? WHERE id = ?', [trimmed, trackId]);
     this.persist();
     return this.getTrackById(trackId);
   }

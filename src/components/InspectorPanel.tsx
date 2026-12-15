@@ -7,6 +7,7 @@ import {
   GripHorizontal,
   Heart,
   MessageSquareText,
+  Pencil,
   Star,
   Tag as TagIcon,
 } from 'lucide-react';
@@ -27,6 +28,7 @@ interface InspectorPanelProps {
   onToggleFavorite: (trackId: number) => void;
   onSetRating: (trackId: number, rating: number) => void;
   onUpdateNotes: (trackId: number, notes: string) => void;
+  onRenameTrack: (trackId: number, newTitle: string) => void;
   onCopyFile: (track: TrackRecord) => void;
 }
 
@@ -38,10 +40,13 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = React.memo(
     onToggleFavorite,
     onSetRating,
     onUpdateNotes,
+    onRenameTrack,
     onCopyFile,
   }) => {
     const [notes, setNotes] = useState('');
     const [noteSavedHint, setNoteSavedHint] = useState(false);
+    const [editingTitle, setEditingTitle] = useState(false);
+    const [titleDraft, setTitleDraft] = useState('');
     const saveTimerRef = useRef<number | null>(null);
     const pendingSaveRef = useRef<{ trackId: number; value: string } | null>(null);
 
@@ -67,7 +72,20 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = React.memo(
       }
       setNotes(track?.notes ?? '');
       setNoteSavedHint(false);
-    }, [track?.id, track?.notes, onUpdateNotes]);
+      setEditingTitle(false);
+      setTitleDraft(track?.title ?? '');
+    }, [track?.id, track?.notes, track?.title, onUpdateNotes]);
+
+    const commitRename = () => {
+      setEditingTitle(false);
+      if (!track) return;
+      const trimmed = titleDraft.trim();
+      if (!trimmed || trimmed === track.title) {
+        setTitleDraft(track.title);
+        return;
+      }
+      onRenameTrack(track.id, trimmed);
+    };
 
     const handleNotesChange = (val: string) => {
       setNotes(val);
@@ -125,9 +143,49 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = React.memo(
         {/* Header Card */}
         <div className="sf-inspector-section p-4 border-b border-[#eceef2] dark:border-[#22252e] bg-transparent">
           <div className="flex items-start justify-between gap-2 mb-1">
-            <h2 className="text-[14px] font-semibold text-zinc-900 dark:text-zinc-100 break-all leading-snug">
-              {track.title}
-            </h2>
+            {editingTitle ? (
+              <input
+                type="text"
+                value={titleDraft}
+                onChange={(e) => setTitleDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') commitRename();
+                  if (e.key === 'Escape') {
+                    setEditingTitle(false);
+                    setTitleDraft(track.title);
+                  }
+                }}
+                onBlur={commitRename}
+                autoFocus
+                onFocus={(e) => e.currentTarget.select()}
+                className="flex-1 min-w-0 px-2 py-0.5 rounded-lg bg-white dark:bg-[#111319] ring-2 ring-blue-500 text-[13.5px] font-semibold text-zinc-900 dark:text-zinc-100 focus:outline-none"
+                placeholder="输入自定义音效名称..."
+              />
+            ) : (
+              <div
+                onDoubleClick={() => {
+                  setTitleDraft(track.title);
+                  setEditingTitle(true);
+                }}
+                title="双击或点击右侧铅笔自定义改名"
+                className="group/title flex-1 min-w-0 flex items-start gap-1.5 cursor-text"
+              >
+                <h2 className="text-[14px] font-semibold text-zinc-900 dark:text-zinc-100 break-all leading-snug">
+                  {track.title}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTitleDraft(track.title);
+                    setEditingTitle(true);
+                  }}
+                  className="mt-0.5 p-1 rounded-md text-zinc-400 opacity-60 group-hover/title:opacity-100 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] shrink-0 transition-all"
+                  title="自定义改名"
+                >
+                  <Pencil className="w-3 h-3" />
+                </button>
+              </div>
+            )}
             <button
               onClick={() => onToggleFavorite(track.id)}
               className={`p-1.5 rounded-lg transition-colors shrink-0 ${
