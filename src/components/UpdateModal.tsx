@@ -133,8 +133,8 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ updateInfo, onClose })
             <ShieldCheck className="w-4 h-4 shrink-0" />
             <span>
               {updateInfo.incrementalSupported
-                ? '支持差量增量更新（仅下载变动部分，自动覆盖重启），完整保留本地分类与备注。'
-                : '覆盖安装会完整保留你所有的本地目录索引、分类文件夹、收藏与备注。'}
+                ? '本次支持极速轻量更新（仅约 2 MB，免安装向导自动重启生效），完整保留本地分类与备注。'
+                : '静默覆盖升级会完整保留你所有的本地目录索引、分类文件夹、收藏与备注。'}
             </span>
           </div>
 
@@ -146,7 +146,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ updateInfo, onClose })
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-500" />
                   <span>
                     {downloadState.isIncremental
-                      ? '正在下载增量差异包...'
+                      ? '正在极速下载轻量更新包...'
                       : '正在加速下载更新包...'}
                   </span>
                 </span>
@@ -226,8 +226,8 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ updateInfo, onClose })
                 <span>
                   {downloading
                     ? '下载中...'
-                    : updateInfo.incrementalSupported
-                    ? '立即增量更新'
+                    : updateInfo.incrementalSupported && updateInfo.assetSize
+                    ? `立即极速更新 (${formatFileSize(updateInfo.assetSize)})`
                     : updateInfo.assetSize
                     ? `立即下载 (${formatFileSize(updateInfo.assetSize)})`
                     : '立即下载更新'}

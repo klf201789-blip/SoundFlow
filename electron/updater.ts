@@ -1,6 +1,7 @@
 import { app, BrowserWindow, net, shell } from 'electron';
-import { autoUpdater } from 'electron-updater';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type { UpdateDownloadProgress, UpdateInfo } from '../src/types/soundflow';
 
@@ -8,9 +9,8 @@ const GITHUB_OWNER = 'klf201789-blip';
 const GITHUB_REPO = 'SoundFlow';
 const GITHUB_API_LATEST = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
 const GITHUB_RELEASES_PAGE = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases`;
-export const AUTO_UPDATER_SENTINEL = '__AUTO_UPDATER__';
 
-// Domestic acceleration prefixes tried automatically if direct GitHub is slow/unreachable
+// Fast domestic GitHub mirror prefixes (with automatic direct fallback)
 const MIRROR_PREFIXES = ['https://ghfast.top/', 'https://gh-proxy.com/'];
 
 interface GitHubAsset {
@@ -26,57 +26,6 @@ interface GitHubReleaseResponse {
   published_at?: string;
   html_url?: string;
   assets?: GitHubAsset[];
-}
-
-let autoUpdaterConfigured = false;
-let winIncrementalReady = false;
-let currentProgressWindow: BrowserWindow | null = null;
-
-function ensureAutoUpdaterConfigured(): void {
-  if (autoUpdaterConfigured) return;
-  autoUpdaterConfigured = true;
-
-  autoUpdater.autoDownload = false;
-  autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.allowDowngrade = false;
-  autoUpdater.disableWebInstaller = true;
-
-  try {
-    autoUpdater.setFeedURL({
-      provider: 'github',
-      owner: GITHUB_OWNER,
-      repo: GITHUB_REPO,
-    });
-  } catch {
-    // Ignore in dev mode if app-update.yml is missing
-  }
-
-  autoUpdater.on('download-progress', (prog) => {
-    if (currentProgressWindow && !currentProgressWindow.isDestroyed()) {
-      const payload: UpdateDownloadProgress = {
-        status: 'downloading',
-        percent: Math.min(99, Math.max(0, Math.round(prog.percent || 0))),
-        transferred: prog.transferred || 0,
-        total: prog.total || 0,
-        isIncremental: true,
-      };
-      currentProgressWindow.webContents.send('update:downloadProgress', payload);
-    }
-  });
-
-  autoUpdater.on('update-downloaded', () => {
-    if (currentProgressWindow && !currentProgressWindow.isDestroyed()) {
-      const payload: UpdateDownloadProgress = {
-        status: 'downloaded',
-        percent: 100,
-        transferred: 0,
-        total: 0,
-        filePath: AUTO_UPDATER_SENTINEL,
-        isIncremental: true,
-      };
-      currentProgressWindow.webContents.send('update:downloadProgress', payload);
-    }
-  });
 }
 
 function normalizeVersion(raw: string): string {
@@ -99,14 +48,54 @@ export function compareSemver(a: string, b: string): number {
   return 0;
 }
 
-function selectPlatformAsset(assets: GitHubAsset[]): GitHubAsset | null {
-  if (!assets || assets.length === 0) return null;
+/** Check whether the installed Windows app can safely hot-swap resources/app.asar without UAC */
+function canHotSwapAsar(): boolean {
+  if (!app.isPackaged || process.platform !== 'win32') return false;
+  const resDir = process.resourcesPath;
+  if (!resDir) return false;
+  const asarPath = path.join(resDir, 'app.asar');
+  if (!fs.existsSync(asarPath)) return false;
+  try {
+    fs.accessSync(resDir, fs.constants.W_OK);
+    fs.accessSync(asarPath, fs.constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Validate ASAR binary header (Chromium Pickle uint32 header size = 4 => bytes 04 00 00 00) */
+function isValidAsarFile(filePath: string): boolean {
+  try {
+    const stat = fs.statSync(filePath);
+    if (stat.size < 100 * 1024) return false;
+    const fd = fs.openSync(filePath, 'r');
+    const header = Buffer.alloc(8);
+    fs.readSync(fd, header, 0, 8, 0);
+    fs.closeSync(fd);
+    return header.readUInt32LE(0) === 4 && header.readUInt32LE(4) > 0;
+  } catch {
+    return false;
+  }
+}
+
+function selectPlatformAsset(
+  assets: GitHubAsset[]
+): { asset: GitHubAsset | null; isAsar: boolean } {
+  if (!assets || assets.length === 0) return { asset: null, isAsar: false };
 
   if (process.platform === 'win32') {
+    // Prefer lightweight ~2 MB app.asar hot-update when user install dir is writable!
+    if (canHotSwapAsar()) {
+      const asarAsset = assets.find((a) => /\.asar$/i.test(a.name));
+      if (asarAsset) {
+        return { asset: asarAsset, isAsar: true };
+      }
+    }
     const setupExe = assets.find((a) => /setup/i.test(a.name) && /\.exe$/i.test(a.name));
-    if (setupExe) return setupExe;
+    if (setupExe) return { asset: setupExe, isAsar: false };
     const anyExe = assets.find((a) => /\.exe$/i.test(a.name));
-    return anyExe ?? null;
+    return { asset: anyExe ?? null, isAsar: false };
   }
 
   if (process.platform === 'darwin') {
@@ -114,17 +103,17 @@ function selectPlatformAsset(assets: GitHubAsset[]): GitHubAsset | null {
     const exactDmg = assets.find(
       (a) => a.name.toLowerCase().includes(archTag) && /\.dmg$/i.test(a.name)
     );
-    if (exactDmg) return exactDmg;
+    if (exactDmg) return { asset: exactDmg, isAsar: false };
     const anyDmg = assets.find((a) => /\.dmg$/i.test(a.name));
-    return anyDmg ?? null;
+    return { asset: anyDmg ?? null, isAsar: false };
   }
 
-  return assets[0] ?? null;
+  return { asset: assets[0] ?? null, isAsar: false };
 }
 
 async function fetchJsonWithTimeout(
   url: string,
-  timeoutMs = 8000
+  timeoutMs = 7500
 ): Promise<GitHubReleaseResponse> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -148,25 +137,6 @@ async function fetchJsonWithTimeout(
 
 export async function checkForUpdates(): Promise<UpdateInfo> {
   const currentVersion = normalizeVersion(app.getVersion());
-  winIncrementalReady = false;
-
-  // On packaged Windows installs, prime electron-updater (reads latest.yml + .blockmap)
-  if (app.isPackaged && process.platform === 'win32') {
-    ensureAutoUpdaterConfigured();
-    try {
-      const checkRes = await autoUpdater.checkForUpdates();
-      if (
-        checkRes?.updateInfo?.version &&
-        compareSemver(checkRes.updateInfo.version, currentVersion) > 0
-      ) {
-        winIncrementalReady = true;
-      }
-    } catch {
-      // Fallback gracefully to mirror-capable GitHub API below
-      winIncrementalReady = false;
-    }
-  }
-
   const candidateUrls = [
     GITHUB_API_LATEST,
     ...MIRROR_PREFIXES.map((prefix) => `${prefix}${GITHUB_API_LATEST}`),
@@ -177,7 +147,7 @@ export async function checkForUpdates(): Promise<UpdateInfo> {
 
   for (const url of candidateUrls) {
     try {
-      const data = await fetchJsonWithTimeout(url, 7500);
+      const data = await fetchJsonWithTimeout(url, 7000);
       if (data && data.tag_name) {
         release = data;
         break;
@@ -206,11 +176,7 @@ export async function checkForUpdates(): Promise<UpdateInfo> {
 
   const latestVersion = normalizeVersion(release.tag_name);
   const hasUpdate = compareSemver(latestVersion, currentVersion) > 0;
-  const asset = selectPlatformAsset(release.assets ?? []);
-  const hasBlockmap = Boolean(
-    release.assets?.some((a) => /\.blockmap$/i.test(a.name)) &&
-      release.assets?.some((a) => /^latest\.yml$/i.test(a.name))
-  );
+  const { asset, isAsar } = selectPlatformAsset(release.assets ?? []);
 
   return {
     currentVersion,
@@ -223,7 +189,7 @@ export async function checkForUpdates(): Promise<UpdateInfo> {
     downloadUrl: asset?.browser_download_url ?? null,
     assetName: asset?.name ?? null,
     assetSize: asset?.size ?? null,
-    incrementalSupported: process.platform === 'win32' && (winIncrementalReady || hasBlockmap),
+    incrementalSupported: isAsar,
   };
 }
 
@@ -234,31 +200,18 @@ export async function downloadUpdateAsset(
   downloadUrl: string,
   assetName: string
 ): Promise<{ ok: boolean; filePath?: string; error?: string }> {
-  currentProgressWindow = win;
-
-  // Prefer Windows .blockmap incremental delta update via electron-updater!
-  if (app.isPackaged && process.platform === 'win32' && winIncrementalReady) {
-    try {
-      ensureAutoUpdaterConfigured();
-      await autoUpdater.downloadUpdate();
-      return { ok: true, filePath: AUTO_UPDATER_SENTINEL };
-    } catch {
-      // Seamless fallback to China-accelerated mirror download below
-      winIncrementalReady = false;
-    }
-  }
-
   if (activeDownloadController) {
     activeDownloadController.abort();
     activeDownloadController = null;
   }
 
+  const isAsar = /\.asar$/i.test(assetName);
   const safeName =
     path.basename(assetName) ||
     `SoundFlow-Update${process.platform === 'darwin' ? '.dmg' : '.exe'}`;
-  const downloadsDir = app.getPath('downloads');
-  fs.mkdirSync(downloadsDir, { recursive: true });
-  const targetPath = path.join(downloadsDir, safeName);
+  const saveDir = isAsar ? path.join(os.tmpdir(), 'soundflow-updates') : app.getPath('downloads');
+  fs.mkdirSync(saveDir, { recursive: true });
+  const targetPath = path.join(saveDir, safeName);
   const tempPath = `${targetPath}.downloading`;
 
   const emitProgress = (payload: UpdateDownloadProgress) => {
@@ -267,7 +220,7 @@ export async function downloadUpdateAsset(
     }
   };
 
-  // Try fast domestic GitHub mirrors first if direct GitHub URL, then fallback to direct URL
+  // Try fast domestic GitHub mirrors first, then direct GitHub URL fallback
   const candidateUrls = downloadUrl.startsWith('https://github.com/')
     ? [...MIRROR_PREFIXES.map((p) => `${p}${downloadUrl}`), downloadUrl]
     : [downloadUrl];
@@ -306,7 +259,7 @@ export async function downloadUpdateAsset(
             writer.write(Buffer.from(value));
             transferred += value.byteLength;
             const now = Date.now();
-            if (now - lastEmitAt >= 65) {
+            if (now - lastEmitAt >= 60) {
               lastEmitAt = now;
               const percent =
                 total > 0 ? Math.min(99, Math.round((transferred / total) * 100)) : 0;
@@ -315,7 +268,7 @@ export async function downloadUpdateAsset(
                 percent,
                 transferred,
                 total,
-                isIncremental: false,
+                isIncremental: isAsar,
               });
             }
           }
@@ -336,6 +289,16 @@ export async function downloadUpdateAsset(
         writer.end();
       });
 
+      // Verify integrity before accepting downloaded file
+      if (isAsar && !isValidAsarFile(tempPath)) {
+        try {
+          fs.unlinkSync(tempPath);
+        } catch {
+          // ignore
+        }
+        throw new Error('校验轻量更新包失败，自动切换线路重试');
+      }
+
       if (fs.existsSync(targetPath)) {
         try {
           fs.unlinkSync(targetPath);
@@ -352,7 +315,7 @@ export async function downloadUpdateAsset(
         transferred: transferred || total,
         total: total || transferred,
         filePath: targetPath,
-        isIncremental: false,
+        isIncremental: isAsar,
       });
       return { ok: true, filePath: targetPath };
     } catch (err) {
@@ -378,19 +341,74 @@ export async function downloadUpdateAsset(
 }
 
 export async function launchUpdateInstaller(filePath: string): Promise<boolean> {
-  if (filePath === AUTO_UPDATER_SENTINEL) {
-    // Silent in-place overwrite & automatic relaunch via electron-updater!
-    autoUpdater.quitAndInstall(true, true);
+  if (!filePath || !fs.existsSync(filePath)) return false;
+
+  // Case 1: Lightweight ~2 MB app.asar hot-swap on Windows (0 wizard, <2s restart!)
+  if (process.platform === 'win32' && /\.asar$/i.test(filePath) && canHotSwapAsar()) {
+    const destAsar = path.join(process.resourcesPath, 'app.asar');
+    const exePath = app.getPath('exe');
+    const scriptPath = path.join(os.tmpdir(), 'soundflow-apply-update.cmd');
+
+    const cmdScript = [
+      '@echo off',
+      'chcp 65001 >nul',
+      'setlocal',
+      'set /a retries=0',
+      ':waitloop',
+      'timeout /t 1 /nobreak >nul',
+      `copy /Y "${filePath}" "${destAsar}" >nul 2>&1`,
+      'if %errorlevel%==0 goto launch',
+      'set /a retries+=1',
+      'if %retries% lss 20 goto waitloop',
+      ':launch',
+      `start "" "${exePath}"`,
+      `del /f /q "${filePath}" >nul 2>&1`,
+      'del /f /q "%~f0" >nul 2>&1',
+    ].join('\r\n');
+
+    fs.writeFileSync(scriptPath, cmdScript, 'utf8');
+    const child = spawn('cmd.exe', ['/c', scriptPath], {
+      detached: true,
+      windowsHide: true,
+      stdio: 'ignore',
+    });
+    child.unref();
+
+    setTimeout(() => {
+      app.quit();
+    }, 200);
     return true;
   }
 
-  if (!filePath || !fs.existsSync(filePath)) return false;
-  const errMsg = await shell.openPath(filePath);
-  if (errMsg) return false;
-  if (process.platform === 'win32') {
+  // Case 2: Windows full NSIS installer — pass /S for silent in-place overwrite + auto relaunch!
+  if (process.platform === 'win32' && /\.exe$/i.test(filePath)) {
+    const exePath = app.getPath('exe');
+    const scriptPath = path.join(os.tmpdir(), 'soundflow-silent-setup.cmd');
+    const cmdScript = [
+      '@echo off',
+      'chcp 65001 >nul',
+      'timeout /t 1 /nobreak >nul',
+      `"${filePath}" /S`,
+      'timeout /t 1 /nobreak >nul',
+      `start "" "${exePath}"`,
+      'del /f /q "%~f0" >nul 2>&1',
+    ].join('\r\n');
+
+    fs.writeFileSync(scriptPath, cmdScript, 'utf8');
+    const child = spawn('cmd.exe', ['/c', scriptPath], {
+      detached: true,
+      windowsHide: true,
+      stdio: 'ignore',
+    });
+    child.unref();
+
     setTimeout(() => {
       app.quit();
-    }, 650);
+    }, 250);
+    return true;
   }
-  return true;
+
+  // Case 3: macOS .dmg or fallback
+  const errMsg = await shell.openPath(filePath);
+  return !errMsg;
 }
