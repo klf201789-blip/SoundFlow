@@ -467,7 +467,7 @@ const TrackRow = React.memo<TrackRowProps>(
         onMouseLeave={onMouseLeaveItem}
         style={
           {
-            height: `${rowHeight - 2}px`,
+            height: `${rowHeight - 6}px`,
             gridTemplateColumns: `${playColPx}px minmax(110px,1.3fr) minmax(110px,1.55fr) auto ${durColPx}px auto`,
             '--stagger-d': staggerMs !== null ? `${staggerMs}ms` : '0ms',
           } as React.CSSProperties
@@ -1121,7 +1121,7 @@ export const TrackList: React.FC<TrackListProps> = React.memo(
                 })}
               </div>
             ) : (
-              <div className="divide-y divide-zinc-100 dark:divide-white/[0.04]">
+              <div className="space-y-1.5">
                 {virtualSlice.items.map((track, localIdx) => {
                   const randDelay = staggerActive
                     ? ((track.id * 59 + localIdx * 29) % 120)

@@ -968,9 +968,9 @@ html.dark .sf-zoom-slider::-webkit-slider-thumb {
    (Brings the exact 3D interactive selection feel of Glass themes to Classic!)
    ======================================================================= */
 
-/* Shared List-View Row Tactile Transition & Selection Across All 4 Themes */
+/* Shared List-View Row Tactile Transition & Clear Row Separation Across All 4 Themes */
 .sf-list-row {
-  border: 1px solid transparent;
+  border: 1px solid rgba(203, 213, 225, 0.55);
   transition:
     transform 0.18s cubic-bezier(0.2, 0, 0, 1),
     box-shadow 0.22s cubic-bezier(0.2, 0, 0, 1),
@@ -981,6 +981,22 @@ html.dark .sf-zoom-slider::-webkit-slider-thumb {
 .sf-list-row:active {
   transform: scale(0.992);
   transition-duration: 85ms;
+}
+
+html[data-theme='glass-light'] .sf-list-row {
+  background: rgba(255, 255, 255, 0.56);
+  border-color: rgba(255, 255, 255, 0.86);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 8px -4px rgba(15, 23, 42, 0.07);
+}
+
+html[data-theme='glass-light'] .sf-list-row:hover {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(255, 255, 255, 0.96);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 6px 16px -6px rgba(37, 99, 235, 0.14);
 }
 
 html[data-theme='glass-light'] .sf-list-row.is-selected,
@@ -994,6 +1010,19 @@ html[data-theme='glass-light'] .sf-list-row.is-auditioning {
   box-shadow:
     inset 0 1px 0 #ffffff,
     0 8px 20px -8px rgba(37, 99, 235, 0.20) !important;
+}
+
+html[data-theme='glass-dark'] .sf-list-row {
+  background: rgba(18, 24, 30, 0.52);
+  border-color: rgba(255, 255, 255, 0.095);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 4px 12px -6px rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme='glass-dark'] .sf-list-row:hover {
+  background: rgba(26, 34, 42, 0.68);
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
 html[data-theme='glass-dark'] .sf-list-row.is-selected,
@@ -1068,10 +1097,16 @@ html[data-theme='light'] .sf-card.is-auditioning {
     0 12px 26px -8px rgba(37, 99, 235, 0.24) !important;
 }
 
+html[data-theme='light'] .sf-list-row {
+  background-color: rgba(255, 255, 255, 0.86);
+  border-color: rgba(203, 213, 225, 0.72);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
 html[data-theme='light'] .sf-list-row:hover {
   background-color: #ffffff !important;
-  border-color: rgba(203, 213, 225, 0.75) !important;
-  box-shadow: 0 4px 12px -6px rgba(15, 23, 42, 0.08);
+  border-color: rgba(147, 197, 253, 0.85) !important;
+  box-shadow: 0 4px 12px -6px rgba(37, 99, 235, 0.16);
 }
 
 html[data-theme='light'] .sf-list-row.is-selected,
@@ -1155,9 +1190,17 @@ html[data-theme='dark'] .sf-card-well {
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
+html[data-theme='dark'] .sf-list-row {
+  background-color: rgba(24, 28, 39, 0.82);
+  border-color: rgba(255, 255, 255, 0.075);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 2px 8px -4px rgba(0, 0, 0, 0.45);
+}
+
 html[data-theme='dark'] .sf-list-row:hover {
-  background-color: rgba(255, 255, 255, 0.045) !important;
-  border-color: rgba(255, 255, 255, 0.09) !important;
+  background-color: rgba(31, 37, 52, 0.92) !important;
+  border-color: rgba(96, 165, 250, 0.30) !important;
 }
 
 html[data-theme='dark'] .sf-list-row.is-selected,
