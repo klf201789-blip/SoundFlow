@@ -20,6 +20,7 @@ import type {
 import { audioVisualStore } from './utils/audioBus';
 import { getDotColor } from './utils/format';
 import { matchesQuery, naturalCollator } from './utils/search';
+import { DEFAULT_THEME, resolveTheme } from './utils/theme';
 
 interface ToastState {
   id: number;
@@ -45,7 +46,7 @@ export default function App() {
     hoverPreview: true,
     fontScale: 1,
     itemScale: 1,
-    theme: 'glass-light',
+    theme: DEFAULT_THEME,
   });
   const [ffmpegAvailable, setFfmpegAvailable] = useState(true);
 
@@ -59,7 +60,7 @@ export default function App() {
   const [sortBy, setSortBy] = useState<SortKey>('name');
   const [showInspector, setShowInspector] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
-  const [appVersion, setAppVersion] = useState('1.2.5');
+  const [appVersion, setAppVersion] = useState('1.2.6');
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
@@ -130,10 +131,11 @@ export default function App() {
     setTagGroups(snapshot.tagGroups || []);
     setTags(snapshot.tags);
     setTracks(snapshot.tracks);
-    setSettings(snapshot.settings);
+    const theme = resolveTheme(snapshot.settings.theme);
+    setSettings({ ...snapshot.settings, theme });
     setFfmpegAvailable(snapshot.ffmpegAvailable);
     applyFontScaleDom(snapshot.settings.fontScale || 1);
-    applyThemeDom(snapshot.settings.theme || 'glass-light');
+    applyThemeDom(theme);
   }, [applyFontScaleDom, applyThemeDom]);
 
   useEffect(() => {
@@ -1189,7 +1191,7 @@ export default function App() {
             onToggleHoverPreview={handleToggleHoverPreview}
             sortBy={sortBy}
             onSortChange={setSortBy}
-            theme={settings.theme || 'glass-light'}
+            theme={settings.theme}
             onChangeTheme={handleChangeTheme}
             showInspector={showInspector}
             onToggleInspector={handleToggleInspector}
@@ -1253,7 +1255,7 @@ export default function App() {
         track={selectedTrack}
         auditionTrack={auditionTrack}
         showInspector={showInspector}
-        theme={settings.theme || 'glass-light'}
+        theme={settings.theme}
         autoPlaySignal={autoPlaySignal}
         initialSeekRatio={initialSeekRatio}
         volume={volume}

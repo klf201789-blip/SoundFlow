@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { ThemeMode, TrackRecord, TrimRequest } from '../types/soundflow';
 import { formatTime } from '../utils/format';
+import { DEFAULT_THEME } from '../utils/theme';
 
 export interface WaveformDockHandle {
   togglePlay: () => void;
@@ -91,7 +92,7 @@ export const WaveformDock = React.forwardRef<WaveformDockHandle, WaveformDockPro
       track,
       auditionTrack,
       showInspector = true,
-      theme = 'glass-light',
+      theme = DEFAULT_THEME,
       autoPlaySignal,
       initialSeekRatio,
       volume,

@@ -6,9 +6,9 @@ import type {
   FolderRecord,
   TagGroupRecord,
   TagRecord,
-  ThemeMode,
   TrackRecord,
 } from '../src/types/soundflow';
+import { DEFAULT_THEME, resolveTheme } from '../src/utils/theme';
 
 export class SoundFlowDB {
   private db!: Database;
@@ -289,7 +289,7 @@ export class SoundFlowDB {
     if (!this.getSetting('hoverPreview')) this.setSetting('hoverPreview', 'true');
     if (!this.getSetting('fontScale')) this.setSetting('fontScale', '1');
     if (!this.getSetting('itemScale')) this.setSetting('itemScale', '1');
-    if (!this.getSetting('uiTheme')) this.setSetting('uiTheme', 'glass-light');
+    if (!this.getSetting('uiTheme')) this.setSetting('uiTheme', DEFAULT_THEME);
 
     const defaultGroups: Array<[string, string, number]> = [
       ['转场与节奏', '#0891b2', 10],
@@ -355,11 +355,6 @@ export class SoundFlowDB {
     const itemScale = Number.isFinite(rawItemScale)
       ? Math.max(0.7, Math.min(1.6, rawItemScale))
       : 1;
-    const rawTheme = this.getSetting('uiTheme') || 'glass-light';
-    const validThemes: ThemeMode[] = ['light', 'dark', 'glass-light', 'glass-dark'];
-    const theme: ThemeMode = validThemes.includes(rawTheme as ThemeMode)
-      ? (rawTheme as ThemeMode)
-      : 'glass-light';
     return {
       exportDir: this.getSetting('exportDir') || this.defaultExportDir,
       ffmpegPath: this.getSetting('ffmpegPath') || 'ffmpeg',
@@ -367,7 +362,7 @@ export class SoundFlowDB {
       hoverPreview: this.getSetting('hoverPreview') !== 'false',
       fontScale,
       itemScale,
-      theme,
+      theme: resolveTheme(this.getSetting('uiTheme')),
     };
   }
 
@@ -389,7 +384,7 @@ export class SoundFlowDB {
       this.setSetting('itemScale', String(clamped));
     }
     if (partial.theme !== undefined) {
-      this.setSetting('uiTheme', partial.theme);
+      this.setSetting('uiTheme', resolveTheme(partial.theme));
     }
     this.persist();
     return this.getSettings();

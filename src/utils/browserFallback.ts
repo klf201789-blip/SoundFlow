@@ -4,9 +4,9 @@ import type {
   SoundFlowAPI,
   TagGroupRecord,
   TagRecord,
-  ThemeMode,
   TrackRecord,
 } from '../types/soundflow';
+import { resolveTheme } from './theme';
 
 const INITIAL_TAG_PACK: Array<[string, string, string]> = [
   ['转场 Whoosh', '#0891b2', '转场与节奏'],
@@ -47,9 +47,7 @@ export function ensureBrowserPreviewFallback(): void {
   if (typeof window === 'undefined' || window.soundflow) return;
 
   const params = new URLSearchParams(window.location.search);
-  const urlTheme = params.get('theme') as ThemeMode | null;
   const isDemo = params.get('demo') === '1';
-  const validThemes: ThemeMode[] = ['light', 'dark', 'glass-light', 'glass-dark'];
 
   let settings: AppSettings = {
     exportDir: 'C:\\Users\\User\\Documents\\SoundFlow Clips',
@@ -58,7 +56,7 @@ export function ensureBrowserPreviewFallback(): void {
     hoverPreview: true,
     fontScale: 1,
     itemScale: 1,
-    theme: urlTheme && validThemes.includes(urlTheme) ? urlTheme : 'glass-light',
+    theme: resolveTheme(params.get('theme')),
   };
 
   let tags: TagRecord[] = INITIAL_TAG_PACK.map(([name, color, groupName], i) => ({
@@ -354,12 +352,12 @@ export function ensureBrowserPreviewFallback(): void {
     getMediaUrl: (p) => p,
     getPathForFile: (f) => f.name,
     onPeaksUpdated: () => () => {},
-    getAppVersion: async () => '1.2.5',
+    getAppVersion: async () => '1.2.6',
     checkForUpdates: async () => ({
-      currentVersion: '1.2.5',
-      latestVersion: '1.2.5',
+      currentVersion: '1.2.6',
+      latestVersion: '1.2.6',
       hasUpdate: false,
-      releaseName: 'SoundFlow v1.2.5',
+      releaseName: 'SoundFlow v1.2.6',
       releaseNotes: '',
       publishedAt: '',
       releaseUrl: 'https://github.com/klf201789-blip/SoundFlow/releases',
