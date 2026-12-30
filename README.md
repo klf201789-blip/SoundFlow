@@ -4,7 +4,7 @@
   <p><strong>专为视频剪辑师与内容创作者打造的本地音效与配乐素材库</strong></p>
   <p>原地零占用索引 · 60fps 悬停即试听 · 灵动岛波形毫秒级截取 · 一键拖入剪映 / PR / 达芬奇 / FCPX</p>
   <p>
-    <img src="https://img.shields.io/badge/version-1.2.5-2563eb?style=flat-square" alt="Version 1.2.5" />
+    <img src="https://img.shields.io/badge/version-1.2.6-2563eb?style=flat-square" alt="Version 1.2.6" />
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-0f172a?style=flat-square" alt="Windows & macOS" />
     <img src="https://img.shields.io/badge/FFmpeg-内置开箱即用-10b981?style=flat-square" alt="Bundled FFmpeg" />
     <img src="https://img.shields.io/badge/license-MIT-64748b?style=flat-square" alt="MIT License" />
@@ -13,7 +13,13 @@
 
 ---
 
-![SoundFlow 界面预览](docs/preview.png)
+[![SoundFlow 宣传片预览，点击下载完整视频](docs/soundflow-v6.webp)](https://github.com/klf201789-blip/SoundFlow/releases/download/v1.2.6/SoundFlow-V6-1080p.mp4)
+
+<p align="center">
+  <strong>下载完整宣传片</strong> · <a href="https://github.com/klf201789-blip/SoundFlow/releases/download/v1.2.6/SoundFlow-V6-1080p.mp4">1080p</a> / <a href="https://github.com/klf201789-blip/SoundFlow/releases/download/v1.2.6/SoundFlow-V6-4K.mp4">4K</a> · 1 分 46.5 秒 · 60 帧 · 可选中文字幕
+  <br />
+  <a href="docs/preview.png">查看纯净白界面大图</a>
+</p>
 
 ## 核心特性
 
@@ -28,19 +34,19 @@
 - **原生拖拽直达剪辑软件时间轴**  
   无论是整条音频还是刚刚框选好的高潮片段，按住即可直接拖入 **剪映专业版、Premiere Pro、DaVinci Resolve（达芬奇）、Final Cut Pro、After Effects** 时间轴，也支持 `Ctrl/Cmd + C` 直接复制文件粘贴。
 - **四套高颜值圆角主题 + 字号无级缩放**  
-  默认启用 **「凝雾毛玻璃」** 柔和动态流光主题，顶栏右上角可一键切换 **曜石毛玻璃 / 纯净白 / 深邃黑** 四套圆角浮岛风格，并支持 `85%–130%` 界面字号实时调节。
+  首次启动默认使用 **「纯净白」**。点击顶栏右上角的主题按钮，可切换为 **凝雾毛玻璃、曜石毛玻璃或深邃黑**。应用会记住你的选择，界面字号可在 `85%–130%` 之间调节。
 
 ---
 
 ## 下载与安装
 
-前往右侧 **[Releases 页面](../../releases/latest)** 下载对应系统的安装包：
+选择适合你电脑的安装包，或查看[全部发行版本](https://github.com/klf201789-blip/SoundFlow/releases)。
 
 | 操作系统 | 安装包文件 | 适用芯片 / 版本 |
 | :--- | :--- | :--- |
-| **Windows** | `SoundFlow-Setup-1.2.5.exe` | Windows 10 / 11 (64-bit) |
-| **macOS (Apple 芯片)** | `SoundFlow-1.2.5-mac-arm64.dmg` | Apple M1 / M2 / M3 / M4 系列芯片 |
-| **macOS (Intel 芯片)** | `SoundFlow-1.2.5-mac-x64.dmg` | Intel 处理器款 Mac |
+| **Windows** | [SoundFlow-Setup-1.2.6.exe](https://github.com/klf201789-blip/SoundFlow/releases/download/v1.2.6/SoundFlow-Setup-1.2.6.exe) | Windows 10 / 11 (64-bit) |
+| **macOS (Apple 芯片)** | [在发行页选择 `arm64.dmg`](https://github.com/klf201789-blip/SoundFlow/releases/latest) | Apple M 系列芯片 |
+| **macOS (Intel 芯片)** | [在发行页选择 `x64.dmg`](https://github.com/klf201789-blip/SoundFlow/releases/latest) | Intel 处理器款 Mac |
 
 ### 安装小贴士
 - **Windows 用户**：个人开源项目未购买付费企业证书，首次运行安装程序若弹出 Windows 蓝色提示框，点击 **「更多信息」→「仍要运行」** 即可正常安装。
